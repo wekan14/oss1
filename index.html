@@ -1,0 +1,1780 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>蔚藍冒險島：海洋科學 RPG 互動遊戲</title>
+    <!-- 載入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 載入圓潤易讀繁體中文字體 -->
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans TC', 'Microsoft JhengHei', sans-serif;
+            background: linear-gradient(180deg, #7dd3fc 0%, #bae6fd 45%, #38bdf8 100%);
+            min-height: 100vh;
+            overflow-x: hidden;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* 遊戲大按鈕立體泡泡感 */
+        .game-btn {
+            transition: transform 0.15s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.15s ease;
+            box-shadow: 0 6px 0 rgba(15, 23, 42, 0.22);
+        }
+        .game-btn:active:not(:disabled) {
+            transform: translateY(4px) scale(0.97);
+            box-shadow: 0 2px 0 rgba(15, 23, 42, 0.22);
+        }
+        .game-btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        /* RPG 島嶼地標按鈕微光與懸浮 */
+        .island-node {
+            transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.25s ease;
+        }
+        .island-node:hover:not(:disabled) {
+            transform: translate(-50%, -54%) scale(1.1);
+            filter: drop-shadow(0 0 14px rgba(253, 224, 71, 0.95));
+            z-index: 30;
+        }
+        .island-node:active:not(:disabled) {
+            transform: translate(-50%, -48%) scale(0.98);
+        }
+
+        /* 各種溫和動態特效 */
+        @keyframes floatBob {
+            0%, 100% { transform: translateY(0px) rotate(-2deg); }
+            50% { transform: translateY(-7px) rotate(2deg); }
+        }
+        .animate-bob {
+            animation: floatBob 2.8s ease-in-out infinite;
+        }
+
+        @keyframes cloudDrift {
+            0%, 100% { transform: translateX(0px); }
+            50% { transform: translateX(22px); }
+        }
+        .animate-cloud {
+            animation: cloudDrift 9s ease-in-out infinite;
+        }
+
+        @keyframes pulseGlow {
+            0%, 100% { filter: drop-shadow(0 0 6px rgba(250, 204, 21, 0.8)); }
+            50% { filter: drop-shadow(0 0 18px rgba(250, 204, 21, 1)); }
+        }
+        .island-current-glow {
+            animation: pulseGlow 1.8s ease-in-out infinite;
+        }
+
+        @keyframes spinSlow {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+        .animate-spin-slow {
+            animation: spinSlow 14s linear infinite;
+        }
+
+        @keyframes shakeAnim {
+            0%, 100% { transform: translateX(0) rotate(0deg); }
+            20% { transform: translateX(-8px) rotate(-5deg); }
+            40% { transform: translateX(8px) rotate(5deg); }
+            60% { transform: translateX(-6px) rotate(-3deg); }
+            80% { transform: translateX(6px) rotate(3deg); }
+        }
+        .animate-shake {
+            animation: shakeAnim 0.55s ease-in-out;
+        }
+
+        @keyframes popIn {
+            0% { transform: scale(0.6); opacity: 0; }
+            75% { transform: scale(1.06); opacity: 1; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .animate-pop {
+            animation: popIn 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+        }
+
+        @keyframes confettiFall {
+            0% { transform: translateY(-20px) rotate(0deg); opacity: 1; }
+            100% { transform: translateY(100vh) rotate(720deg); opacity: 0.2; }
+        }
+        .confetti-piece {
+            position: fixed;
+            top: -20px;
+            z-index: 100;
+            pointer-events: none;
+            animation: confettiFall 3s linear forwards;
+        }
+
+        @keyframes glitterFloat {
+            0%, 100% { transform: translate(0, 0) scale(1); opacity: 0.85; }
+            50% { transform: translate(var(--tx), var(--ty)) scale(1.35); opacity: 1; }
+        }
+        .glitter-dot {
+            animation: glitterFloat 2.4s ease-in-out infinite;
+        }
+
+        @keyframes waveMove {
+            0%, 100% { transform: translateX(0); }
+            50% { transform: translateX(14px); }
+        }
+        .wave-anim {
+            animation: waveMove 1.4s ease-in-out infinite;
+        }
+
+        /* 航海虛線流動動畫 */
+        @keyframes dashFlow {
+            to { stroke-dashoffset: -36; }
+        }
+        .route-dash {
+            animation: dashFlow 2.2s linear infinite;
+        }
+    </style>
+</head>
+<body class="text-slate-800 pb-10">
+
+    <!-- ==================== 頂部 RPG 冒險狀態列 (HUD) ==================== -->
+    <header class="sticky top-0 z-40 bg-gradient-to-r from-sky-700 via-sky-600 to-cyan-600 text-white border-b-4 border-amber-300 shadow-lg px-3 py-2 sm:px-5">
+        <div class="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-2">
+            <!-- 左側：探險家頭像與遊戲標題 -->
+            <button onclick="goHome()" class="flex items-center gap-2.5 text-left group focus:outline-none">
+                <div class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-sky-200 border-3 border-amber-300 shadow-md flex items-center justify-center overflow-hidden shrink-0 group-hover:scale-105 transition">
+                    <!-- 可愛小藍鯨波波 SVG 頭像 -->
+                    <svg viewBox="0 0 64 64" class="w-11 h-11">
+                        <path d="M12 38 C12 22, 26 16, 40 20 C50 23, 54 32, 52 40 C50 48, 38 50, 26 49 C18 48, 12 45, 12 38 Z" fill="#0284c7"/>
+                        <path d="M16 42 C24 46, 38 46, 48 41 C45 48, 32 50, 22 48 Z" fill="#e0f2fe"/>
+                        <path d="M50 36 C56 32, 60 28, 60 34 C60 38, 56 38, 52 39 C56 42, 59 46, 54 46 C50 46, 48 42, 48 40 Z" fill="#0369a1"/>
+                        <circle cx="24" cy="33" r="3" fill="#0f172a"/>
+                        <circle cx="25" cy="32" r="1" fill="#ffffff"/>
+                        <circle cx="29" cy="37" r="2.8" fill="#fda4af" opacity="0.7"/>
+                        <path d="M32 18 C30 12, 26 10, 24 12 M32 18 C34 12, 38 10, 40 12" stroke="#bae6fd" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-lg sm:text-2xl font-black tracking-wide text-amber-200 drop-shadow">蔚藍冒險島 RPG</h1>
+                    <p class="text-xs sm:text-sm font-bold text-sky-100">小小海洋探險家</p>
+                </div>
+            </button>
+
+            <!-- 中間：8 枚海洋徽章進度與護照按鈕 -->
+            <button onclick="openPassportModal()" class="flex items-center gap-1.5 bg-amber-100 hover:bg-amber-200 text-amber-950 border-3 border-amber-400 rounded-2xl px-3 py-1.5 shadow-md transition cursor-pointer" title="打開探險家貼紙護照">
+                <span class="text-base sm:text-lg font-black mr-1 hidden md:inline">📒 護照</span>
+                <div id="header-stickers" class="flex items-center gap-1"></div>
+                <span id="header-count" class="ml-1 text-sm sm:text-base font-black bg-white text-amber-800 px-2 py-0.5 rounded-full shadow-inner">0/8</span>
+            </button>
+
+            <!-- 右側：語音音效開關 & 老師模式 -->
+            <div class="flex items-center gap-2">
+                <button id="btn-sound" onclick="toggleSound()" class="game-btn bg-sky-100 hover:bg-white text-sky-900 border-2 border-sky-300 rounded-xl px-3 py-2 font-black text-sm sm:text-base flex items-center gap-1">
+                    <span id="sound-icon">🔊</span>
+                    <span class="hidden sm:inline">聲音開</span>
+                </button>
+                <button id="btn-teacher" onclick="toggleTeacherMode()" class="game-btn bg-amber-300 hover:bg-amber-200 text-amber-950 border-2 border-amber-500 rounded-xl px-3 py-2 font-black text-sm sm:text-base flex items-center gap-1">
+                    <span id="teacher-icon">🔒</span>
+                    <span id="teacher-text" class="hidden sm:inline">老師模式</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- ==================== 主畫面容器 ==================== -->
+    <main class="max-w-6xl mx-auto px-3 sm:px-5 pt-4">
+
+        <!-- 1. RPG 冒險島大世界地圖首頁 -->
+        <section id="view-map" class="space-y-4">
+            <!-- RPG 頂部波波溫馨對話框 -->
+            <div class="bg-white/95 border-4 border-amber-400 rounded-3xl p-3.5 sm:p-5 shadow-xl flex flex-col sm:flex-row items-center gap-3.5">
+                <div class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-sky-100 border-3 border-sky-300 flex items-center justify-center shrink-0 animate-bob">
+                    <svg viewBox="0 0 64 64" class="w-14 h-14 sm:w-16 sm:h-16">
+                        <path d="M10 38 C10 20, 26 14, 42 19 C52 22, 56 32, 54 40 C52 48, 38 51, 25 50 C16 49, 10 45, 10 38 Z" fill="#0ea5e9"/>
+                        <path d="M15 43 C24 47, 38 47, 49 42 C46 49, 32 51, 21 49 Z" fill="#f0f9ff"/>
+                        <path d="M51 36 C57 32, 62 28, 62 34 C62 38, 57 39, 53 40 C57 43, 60 47, 55 47 C51 47, 49 43, 49 40 Z" fill="#0284c7"/>
+                        <circle cx="23" cy="33" r="3.2" fill="#0f172a"/>
+                        <circle cx="24" cy="32" r="1.1" fill="#ffffff"/>
+                        <circle cx="28" cy="37.5" r="3" fill="#fda4af" opacity="0.8"/>
+                        <path d="M19 39 Q23 42 27 39" stroke="#0f172a" stroke-width="1.8" stroke-linecap="round" fill="none"/>
+                        <path d="M32 16 C30 9, 25 7, 23 9 M32 16 C34 9, 39 7, 41 9" stroke="#38bdf8" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+                    </svg>
+                </div>
+                <div class="flex-1 text-center sm:text-left">
+                    <div class="inline-block bg-sky-100 text-sky-800 font-black text-xs sm:text-sm px-3 py-0.5 rounded-full mb-1">🐳 小藍鯨波波說：</div>
+                    <p id="map-bobo-text" class="text-lg sm:text-xl font-bold text-slate-700 leading-relaxed">
+                        哈囉～小小探險家！今天的海風吹起來好舒服喔～快點選地圖上發亮的島嶼，跟波波一起開船去尋寶吧！
+                    </p>
+                </div>
+                <button onclick="speakMapGreeting()" class="game-btn bg-amber-400 hover:bg-amber-300 text-amber-950 font-black text-lg px-5 py-3 rounded-2xl border-2 border-amber-500 shrink-0 flex items-center gap-2">
+                    <span>🔊</span> 聽波波說
+                </button>
+            </div>
+
+            <!-- RPG 蔚藍冒險島全島航海圖畫布 -->
+            <div class="relative w-full aspect-[16/10] min-h-[420px] sm:min-h-[520px] rounded-[2rem] border-8 border-amber-300 shadow-2xl overflow-hidden bg-gradient-to-b from-sky-300 via-sky-400 to-blue-500">
+                <!-- 底層繪本航海圖 SVG（海浪、雲朵、羅盤、發光航道） -->
+                <svg viewBox="0 0 1000 620" preserveAspectRatio="none" class="absolute inset-0 w-full h-full pointer-events-none">
+                    <defs>
+                        <radialGradient id="oceanGlow" cx="50%" cy="45%" r="60%">
+                            <stop offset="0%" stop-color="#7dd3fc" stop-opacity="0.55"/>
+                            <stop offset="100%" stop-color="#0284c7" stop-opacity="0.4"/>
+                        </radialGradient>
+                        <filter id="softGlow">
+                            <feGaussianBlur stdDeviation="3" result="blur"/>
+                            <feMerge>
+                                <feMergeNode in="blur"/>
+                                <feMergeNode in="SourceGraphic"/>
+                            </feMerge>
+                        </filter>
+                    </defs>
+
+                    <!-- 海洋漸層底色 -->
+                    <rect width="1000" height="620" fill="url(#oceanGlow)"/>
+
+                    <!-- 輕柔波浪裝飾線 -->
+                    <g stroke="#e0f2fe" stroke-width="3" fill="none" opacity="0.45" stroke-linecap="round">
+                        <path d="M40 120 Q60 110 80 120 T120 120" class="wave-anim"/>
+                        <path d="M840 140 Q860 130 880 140 T920 140" class="wave-anim"/>
+                        <path d="M460 95 Q480 85 500 95 T540 95" class="wave-anim"/>
+                        <path d="M180 540 Q200 530 220 540 T260 540" class="wave-anim"/>
+                        <path d="M620 560 Q640 550 660 560 T700 560" class="wave-anim"/>
+                        <path d="M460 330 Q480 320 500 330 T540 330" class="wave-anim"/>
+                    </g>
+
+                    <!-- 飄動的白雲 -->
+                    <g fill="#ffffff" opacity="0.85" class="animate-cloud">
+                        <path d="M60 55 Q60 35 80 35 Q92 22 112 32 Q128 32 130 48 Q142 52 136 62 L62 62 Z"/>
+                        <path d="M770 48 Q770 30 790 30 Q804 18 824 28 Q840 28 842 44 Q854 48 848 56 L772 56 Z"/>
+                        <path d="M420 38 Q420 24 436 24 Q448 15 462 24 Q474 26 474 38 Z"/>
+                    </g>
+
+                    <!-- 復古航海羅盤（左下角） -->
+                    <g transform="translate(80, 545)" opacity="0.85">
+                        <circle cx="0" cy="0" r="42" fill="#fef3c7" stroke="#d97706" stroke-width="4"/>
+                        <circle cx="0" cy="0" r="34" fill="none" stroke="#f59e0b" stroke-width="1.5" stroke-dasharray="4,3"/>
+                        <polygon points="0,-30 7,-7 0,-12 -7,-7" fill="#ef4444"/>
+                        <polygon points="0,30 7,7 0,12 -7,7" fill="#0284c7"/>
+                        <polygon points="30,0 7,7 12,0 7,-7" fill="#f59e0b"/>
+                        <polygon points="-30,0 -7,7 -12,0 -7,-7" fill="#f59e0b"/>
+                        <circle cx="0" cy="0" r="5" fill="#78350f"/>
+                        <text x="0" y="-17" text-anchor="middle" font-size="10" font-weight="900" fill="#b91c1c">N</text>
+                    </g>
+
+                    <!-- 發光虛線航海路線（串聯 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7 -> 8） -->
+                    <path d="M 130 430 Q 170 290 215 215 Q 290 120 390 155 Q 490 190 595 145 Q 720 100 840 195 Q 880 310 785 405 Q 670 500 535 450 Q 430 410 345 480"
+                          fill="none" stroke="#fef08a" stroke-width="8" stroke-dasharray="14,12" stroke-linecap="round" filter="url(#softGlow)" class="route-dash" opacity="0.9"/>
+                </svg>
+
+                <!-- 8 座主題島嶼地標按鈕（由 JS 動態生成） -->
+                <div id="rpg-islands-layer" class="absolute inset-0"></div>
+
+                <!-- 小藍鯨波波與探險小船（會自動滑行到目前或點擊的島嶼） -->
+                <div id="rpg-boat" style="left: 13%; top: 69%;" class="absolute -translate-x-1/2 -translate-y-1/2 z-30 pointer-events-none transition-all duration-1000 ease-in-out">
+                    <div class="animate-bob flex flex-col items-center">
+                        <svg viewBox="0 0 80 60" class="w-14 h-12 sm:w-20 sm:h-16 drop-shadow-lg">
+                            <!-- 小船船身 -->
+                            <path d="M10 36 L70 36 L60 52 L20 52 Z" fill="#f59e0b" stroke="#78350f" stroke-width="2.5"/>
+                            <path d="M16 42 L64 42" stroke="#fef3c7" stroke-width="2.5"/>
+                            <!-- 船帆 -->
+                            <path d="M40 8 L40 36" stroke="#78350f" stroke-width="3"/>
+                            <path d="M41 10 L62 28 L41 32 Z" fill="#ffffff" stroke="#0284c7" stroke-width="2"/>
+                            <!-- 小藍鯨波波探頭 -->
+                            <circle cx="28" cy="28" r="9" fill="#0ea5e9" stroke="#ffffff" stroke-width="2"/>
+                            <circle cx="25" cy="27" r="1.8" fill="#0f172a"/>
+                            <circle cx="30" cy="29" r="1.8" fill="#fda4af"/>
+                            <path d="M28 19 C26 14, 23 13, 22 15 M28 19 C30 14, 33 13, 34 15" stroke="#bae6fd" stroke-width="2" fill="none"/>
+                        </svg>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 2. 單一關卡遊玩畫面 -->
+        <section id="view-level" class="hidden space-y-4">
+            <!-- 返回地圖與關卡標題列 -->
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <button onclick="goHome()" class="game-btn bg-white hover:bg-sky-50 text-sky-900 border-3 border-sky-400 font-black text-lg px-5 py-2.5 rounded-2xl flex items-center gap-2">
+                    <span>🗺️</span> 回航海地圖
+                </button>
+                <div id="level-badge-title" class="bg-gradient-to-r from-sky-600 to-cyan-600 text-white border-2 border-amber-300 font-black text-xl sm:text-2xl px-6 py-2.5 rounded-2xl shadow-md">
+                </div>
+            </div>
+
+            <!-- RPG 劇情對話框（波波說故事＋冒險口訣） -->
+            <div class="bg-amber-50 border-4 border-amber-400 rounded-3xl p-4 sm:p-5 shadow-lg flex flex-col md:flex-row items-center gap-4">
+                <div class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-sky-100 border-3 border-sky-300 flex items-center justify-center shrink-0 animate-bob">
+                    <svg viewBox="0 0 64 64" class="w-14 h-14 sm:w-16 sm:h-16">
+                        <path d="M10 38 C10 20, 26 14, 42 19 C52 22, 56 32, 54 40 C52 48, 38 51, 25 50 C16 49, 10 45, 10 38 Z" fill="#0ea5e9"/>
+                        <path d="M15 43 C24 47, 38 47, 49 42 C46 49, 32 51, 21 49 Z" fill="#f0f9ff"/>
+                        <circle cx="23" cy="33" r="3.2" fill="#0f172a"/>
+                        <circle cx="24" cy="32" r="1.1" fill="#ffffff"/>
+                        <circle cx="28" cy="37.5" r="3" fill="#fda4af" opacity="0.8"/>
+                        <path d="M19 39 Q23 42 27 39" stroke="#0f172a" stroke-width="1.8" stroke-linecap="round" fill="none"/>
+                    </svg>
+                </div>
+                <div class="flex-1 text-center md:text-left">
+                    <div class="inline-block bg-amber-400 text-amber-950 font-black text-xs sm:text-sm px-3 py-0.5 rounded-full mb-1.5">📖 波波的冒險小口訣</div>
+                    <p id="level-poem" class="text-xl sm:text-2xl font-black text-slate-800 leading-relaxed tracking-wide"></p>
+                </div>
+                <button id="btn-read-poem" class="game-btn bg-amber-400 hover:bg-amber-300 text-amber-950 font-black text-lg px-5 py-3.5 rounded-2xl border-2 border-amber-500 shrink-0 flex items-center gap-2">
+                    <span>🔊</span> 聽波波說
+                </button>
+            </div>
+
+            <!-- 互動闖關遊戲區 -->
+            <div id="game-stage" class="bg-white/95 border-4 border-sky-400 rounded-3xl p-4 sm:p-6 shadow-xl min-h-[390px]">
+            </div>
+        </section>
+
+    </main>
+
+    <!-- ==================== 過關慶祝視窗 (Modal) ==================== -->
+    <div id="modal-victory" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm hidden flex items-center justify-center p-4">
+        <div class="bg-white border-4 border-amber-400 rounded-3xl max-w-md w-full p-6 text-center shadow-2xl animate-pop">
+            <div id="victory-sticker" class="text-7xl sm:text-8xl mb-3 animate-bounce">🏆</div>
+            <h3 class="text-3xl font-black text-sky-700 mb-2">太棒了！過關囉！</h3>
+            <p id="victory-msg" class="text-xl font-bold text-slate-700 mb-5 leading-relaxed"></p>
+            <div class="flex flex-col sm:flex-row gap-3 justify-center">
+                <button onclick="closeVictoryAndHome()" class="game-btn bg-sky-100 hover:bg-sky-200 text-sky-900 border-2 border-sky-400 font-black text-lg px-5 py-3 rounded-2xl flex-1">
+                    🗺️ 回航海圖
+                </button>
+                <button id="btn-next-level" onclick="goNextLevel()" class="game-btn bg-emerald-500 hover:bg-emerald-400 text-white border-2 border-emerald-600 font-black text-lg px-5 py-3 rounded-2xl flex-1">
+                    下一座島 ➡️
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== 探險家貼紙護照視窗 (Modal) ==================== -->
+    <div id="modal-passport" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm hidden flex items-center justify-center p-4">
+        <div class="bg-amber-50 border-4 border-amber-400 rounded-3xl max-w-2xl w-full p-5 sm:p-6 shadow-2xl max-h-[90vh] overflow-y-auto animate-pop">
+            <div class="flex items-center justify-between mb-3">
+                <h3 class="text-2xl sm:text-3xl font-black text-amber-900 flex items-center gap-2">
+                    <span>📒</span> 探險家貼紙護照
+                </h3>
+                <button onclick="closePassportModal()" class="game-btn bg-white text-slate-700 border-2 border-slate-300 font-black text-xl w-10 h-10 rounded-full">✕</button>
+            </div>
+            <p class="text-base sm:text-lg font-bold text-amber-800 mb-4">每完成一座島嶼的冒險，就能收集一枚閃亮亮的海洋徽章喔！</p>
+            <div id="passport-grid" class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5"></div>
+            <div class="text-center">
+                <button onclick="closePassportModal()" class="game-btn bg-sky-500 hover:bg-sky-400 text-white font-black text-lg px-8 py-3 rounded-2xl">
+                    繼續去冒險！
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== 小小海洋博士結業獎狀視窗 (Modal) ==================== -->
+    <div id="modal-certificate" class="fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm hidden flex items-center justify-center p-4">
+        <div class="bg-gradient-to-b from-amber-50 to-yellow-100 border-8 border-amber-400 rounded-3xl max-w-lg w-full p-6 sm:p-8 text-center shadow-2xl animate-pop">
+            <div class="text-6xl mb-2">🎓🐳🏆</div>
+            <h2 class="text-3xl sm:text-4xl font-black text-amber-800 mb-2">小小海洋博士獎狀</h2>
+            <p class="text-xl font-bold text-slate-700 mb-4 leading-relaxed">
+                哇～恭喜你完成《蔚藍冒險島》所有冒險！<br>你用滿滿的科學證據打敗了迷糊海盜，<br>是最棒、最溫柔的小小海洋博士喔！
+            </p>
+            <div class="bg-white/90 rounded-2xl p-3 mb-5 border-2 border-amber-300 flex justify-center gap-2 text-3xl flex-wrap">
+                💧 🌊 🍰 🦆 ⛰️ 🔬 🤖 🏰
+            </div>
+            <button onclick="closeCertificate()" class="game-btn bg-amber-400 hover:bg-amber-300 text-amber-950 font-black text-xl px-8 py-3.5 rounded-2xl border-2 border-amber-500">
+                太開心了！收下獎狀 ✨
+            </button>
+        </div>
+    </div>
+
+    <!-- ==================== 溫和提示吐司 (Toast) ==================== -->
+    <div id="toast-box" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 hidden bg-slate-800/95 text-white font-black text-lg sm:text-xl px-6 py-3.5 rounded-full shadow-2xl border-2 border-amber-300 text-center max-w-[92vw]">
+    </div>
+
+    <!-- ==================== JavaScript 核心邏輯 ==================== -->
+    <script>
+        /* =========================================================
+           1. 八座 RPG 島嶼資料、專屬 SVG 地標與溫柔活潑語音稿
+           ========================================================= */
+        const ISLAND_SVGS = {
+            // 1. 大藍球登陸港（藍色地球儀與燈塔）
+            1: `<svg viewBox="0 0 100 85" class="w-20 h-16 sm:w-24 sm:h-20 drop-shadow-md">
+                    <ellipse cx="50" cy="72" rx="40" ry="10" fill="#fde68a" stroke="#d97706" stroke-width="2.5"/>
+                    <circle cx="42" cy="44" r="24" fill="#38bdf8" stroke="#0369a1" stroke-width="2.5"/>
+                    <path d="M28 36 Q38 30 44 40 Q38 50 28 46 Z M48 30 Q58 34 54 44 Q48 40 48 30 Z" fill="#4ade80"/>
+                    <rect x="64" y="34" width="12" height="34" rx="2" fill="#ffffff" stroke="#dc2626" stroke-width="2"/>
+                    <rect x="64" y="42" width="12" height="7" fill="#ef4444"/>
+                    <rect x="64" y="56" width="12" height="7" fill="#ef4444"/>
+                    <polygon points="61,34 79,34 70,22" fill="#ef4444"/>
+                    <circle cx="70" cy="29" r="3.5" fill="#fef08a"/>
+                </svg>`,
+            // 2. 吹吹風魔法灣（旋轉紅藍水流與微笑雲朵）
+            2: `<svg viewBox="0 0 100 85" class="w-20 h-16 sm:w-24 sm:h-20 drop-shadow-md">
+                    <ellipse cx="50" cy="70" rx="38" ry="10" fill="#99f6e4" stroke="#0d9488" stroke-width="2.5"/>
+                    <path d="M22 64 Q40 48 58 60 T80 54" fill="none" stroke="#f43f5e" stroke-width="5" stroke-linecap="round"/>
+                    <path d="M26 72 Q46 58 64 68 T82 64" fill="none" stroke="#2563eb" stroke-width="5" stroke-linecap="round"/>
+                    <path d="M26 36 Q26 20 42 20 Q52 10 66 20 Q80 20 80 34 Q80 44 68 44 L34 44 Q26 44 26 36 Z" fill="#ffffff" stroke="#38bdf8" stroke-width="2.5"/>
+                    <circle cx="44" cy="31" r="2.2" fill="#0f172a"/>
+                    <circle cx="58" cy="31" r="2.2" fill="#0f172a"/>
+                    <path d="M47 36 Q51 40 55 36" stroke="#0f172a" stroke-width="2" fill="none" stroke-linecap="round"/>
+                    <path d="M74 36 Q84 36 88 30 M74 42 Q86 44 90 38" stroke="#7dd3fc" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+                </svg>`,
+            // 3. 彩虹蛋糕海峽（三層彩色海水分層懸崖）
+            3: `<svg viewBox="0 0 100 85" class="w-20 h-16 sm:w-24 sm:h-20 drop-shadow-md">
+                    <ellipse cx="50" cy="73" rx="40" ry="9" fill="#fed7aa" stroke="#ea580c" stroke-width="2"/>
+                    <rect x="20" y="54" width="60" height="17" rx="4" fill="#10b981" stroke="#047857" stroke-width="2"/>
+                    <rect x="24" y="38" width="52" height="16" rx="4" fill="#38bdf8" stroke="#0284c7" stroke-width="2"/>
+                    <rect x="28" y="22" width="44" height="16" rx="4" fill="#fb7185" stroke="#e11d48" stroke-width="2"/>
+                    <circle cx="50" cy="14" r="6" fill="#ef4444"/>
+                    <path d="M50 8 Q54 3 58 6" stroke="#16a34a" stroke-width="2.5" fill="none"/>
+                </svg>`,
+            // 4. 小鴨漂流高速公路（黃色小鴨衝浪航道）
+            4: `<svg viewBox="0 0 100 85" class="w-20 h-16 sm:w-24 sm:h-20 drop-shadow-md">
+                    <ellipse cx="50" cy="70" rx="40" ry="11" fill="#38bdf8" stroke="#0284c7" stroke-width="2.5"/>
+                    <path d="M18 68 Q50 56 82 68" fill="none" stroke="#fef08a" stroke-width="4" stroke-dasharray="6,4"/>
+                    <ellipse cx="50" cy="52" rx="22" ry="15" fill="#facc15" stroke="#ca8a04" stroke-width="2.5"/>
+                    <circle cx="62" cy="34" r="13" fill="#facc15" stroke="#ca8a04" stroke-width="2.5"/>
+                    <polygon points="73,32 84,36 73,40" fill="#f97316"/>
+                    <circle cx="66" cy="31" r="2.3" fill="#0f172a"/>
+                    <path d="M40 50 Q48 44 56 50" stroke="#ca8a04" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+                </svg>`,
+            // 5. 神秘海底大峽谷（海底高山、深谷與聲納波紋）
+            5: `<svg viewBox="0 0 100 85" class="w-20 h-16 sm:w-24 sm:h-20 drop-shadow-md">
+                    <ellipse cx="50" cy="73" rx="40" ry="9" fill="#c7d2fe" stroke="#4f46e5" stroke-width="2"/>
+                    <polygon points="16,70 36,28 52,70" fill="#6366f1" stroke="#312e81" stroke-width="2"/>
+                    <polygon points="44,70 68,36 86,70" fill="#4f46e5" stroke="#312e81" stroke-width="2"/>
+                    <circle cx="52" cy="24" r="6" fill="none" stroke="#fde047" stroke-width="2.5"/>
+                    <circle cx="52" cy="24" r="13" fill="none" stroke="#fde047" stroke-width="2" stroke-dasharray="4,3"/>
+                    <circle cx="52" cy="24" r="2.5" fill="#fef08a"/>
+                </svg>`,
+            // 6. 四寶感官體驗營（四色魔法帳篷）
+            6: `<svg viewBox="0 0 100 85" class="w-20 h-16 sm:w-24 sm:h-20 drop-shadow-md">
+                    <ellipse cx="50" cy="72" rx="40" ry="10" fill="#bbf7d0" stroke="#16a34a" stroke-width="2.5"/>
+                    <polygon points="20,68 50,20 80,68" fill="#fef08a" stroke="#ca8a04" stroke-width="2.5"/>
+                    <polygon points="20,68 50,20 38,68" fill="#38bdf8"/>
+                    <polygon points="62,68 50,20 80,68" fill="#fb7185"/>
+                    <path d="M43 68 L50 48 L57 68 Z" fill="#4338ca"/>
+                    <line x1="50" y1="20" x2="50" y2="10" stroke="#78350f" stroke-width="2.5"/>
+                    <polygon points="50,10 64,14 50,18" fill="#10b981"/>
+                </svg>`,
+            // 7. 潛艇機器人基地（黃色水下滑翔機停機坪）
+            7: `<svg viewBox="0 0 100 85" class="w-20 h-16 sm:w-24 sm:h-20 drop-shadow-md">
+                    <ellipse cx="50" cy="72" rx="38" ry="10" fill="#e9d5ff" stroke="#7e22ce" stroke-width="2.5"/>
+                    <ellipse cx="50" cy="46" rx="28" ry="13" fill="#facc15" stroke="#a16207" stroke-width="2.5"/>
+                    <polygon points="36,46 18,34 26,46 18,58" fill="#f97316" stroke="#9a3412" stroke-width="2"/>
+                    <polygon points="44,34 52,20 60,34" fill="#f97316" stroke="#9a3412" stroke-width="2"/>
+                    <circle cx="60" cy="46" r="6" fill="#bae6fd" stroke="#0284c7" stroke-width="2"/>
+                    <circle cx="44" cy="46" r="4" fill="#bae6fd" stroke="#0284c7" stroke-width="2"/>
+                </svg>`,
+            // 8. 生命大城堡終點站（閃耀珊瑚生命城堡）
+            8: `<svg viewBox="0 0 100 85" class="w-20 h-16 sm:w-24 sm:h-20 drop-shadow-md">
+                    <ellipse cx="50" cy="73" rx="42" ry="10" fill="#fde68a" stroke="#d97706" stroke-width="2.5"/>
+                    <rect x="26" y="38" width="48" height="32" fill="#f472b6" stroke="#be185d" stroke-width="2"/>
+                    <rect x="20" y="28" width="14" height="42" fill="#fb7185" stroke="#be185d" stroke-width="2"/>
+                    <rect x="66" y="28" width="14" height="42" fill="#fb7185" stroke="#be185d" stroke-width="2"/>
+                    <polygon points="18,28 36,28 27,14" fill="#facc15" stroke="#ca8a04" stroke-width="2"/>
+                    <polygon points="64,28 82,28 73,14" fill="#facc15" stroke="#ca8a04" stroke-width="2"/>
+                    <polygon points="40,38 60,38 50,18" fill="#38bdf8" stroke="#0284c7" stroke-width="2"/>
+                    <path d="M43 70 L43 54 Q50 47 57 54 L57 70 Z" fill="#fef08a" stroke="#b45309" stroke-width="2"/>
+                </svg>`
+        };
+
+        const LEVELS = [
+            {
+                id: 1,
+                unit: '1.1 海洋星球',
+                title: '第 1 關：大藍球登陸港',
+                shortTitle: '大藍球登陸港',
+                sticker: '💧',
+                stickerName: '海洋星球章',
+                x: 13, y: 69,
+                poem: '藍藍地球真奇妙，大海比陸地還要大！手指頭兒走一走，全部大海連一起，地球只有一片海！',
+                voiceIntro: '歡迎來到大藍球登陸港！藍藍的地球真奇妙，大海比陸地還要大喔！我們一起來玩拋接大藍球，看看地球到底有多少水吧！',
+                discovery: '地球 71% 都是海洋，而且全部連在一起！'
+            },
+            {
+                id: 2,
+                unit: '1.2 模擬洋流',
+                title: '第 2 關：吹吹風魔法灣',
+                shortTitle: '吹吹風魔法灣',
+                sticker: '🌊',
+                stickerName: '魔法洋流章',
+                x: 21.5, y: 35,
+                poem: '海水不是乖乖坐，風兒吹吹它就走！熱水紅紅往上飄，冷水藍藍往下溜，變成大海的河流！',
+                voiceIntro: '哇～來到吹吹風魔法灣囉！海水不是乖乖坐著不動喔，風兒輕輕吹，還有冷水和熱水，都會讓大海動起來呢！',
+                discovery: '風吹和冷熱水溫不同，會讓海水動起來！'
+            },
+            {
+                id: 3,
+                unit: '1.3 海水分層',
+                title: '第 3 關：彩虹蛋糕海峽',
+                shortTitle: '彩虹蛋糕海峽',
+                sticker: '🍰',
+                stickerName: '彩虹分層章',
+                x: 39, y: 25,
+                poem: '大海像個大蛋糕，一層一層疊高高！又冰又鹹重重的，沉在底下睡覺覺；又溫又淡輕飄飄，浮在上面曬太陽！',
+                voiceIntro: '嘻嘻～你聞到了嗎？這裡是彩虹蛋糕海峽！原來大海就像一塊甜甜的彩虹蛋糕，會一層一層疊高高喔，我們快來調出魔法水箱吧！',
+                discovery: '溫度和鹹度不同，會讓海水像蛋糕一樣分層！'
+            },
+            {
+                id: 4,
+                unit: '1.4 認識洋流',
+                title: '第 4 關：小鴨漂流高速公路',
+                shortTitle: '小鴨高速公路',
+                sticker: '🦆',
+                stickerName: '小鴨漂流章',
+                x: 59.5, y: 23,
+                poem: '大海裡有高速公路，紅線暖暖、藍線冰冰！黃色小鴨跳進去，不會游泳沒關係，順著箭頭去旅行！',
+                voiceIntro: '呱呱呱～可愛的黃色小鴨在等我們喔！小鴨不會游泳沒關係，我們幫它搭上大海的洋流高速公路，順著箭頭環遊世界吧！',
+                discovery: '洋流有固定方向，會載著小鴨環遊世界！'
+            },
+            {
+                id: 5,
+                unit: '1.5 海床',
+                title: '第 5 關：神秘海底大峽谷',
+                shortTitle: '神秘海底峽谷',
+                sticker: '⛰️',
+                stickerName: '聲納探測章',
+                x: 84, y: 31,
+                poem: '海底不是平平的，藏著高山和大深谷！以前丟繩子慢慢量，現在聲納嗶嗶嗶，海底秘密全看光！',
+                voiceIntro: '噓～我們來到神秘海底大峽谷囉！你猜深海的地板是平平的嗎？快幫探測船發射聲納嗶嗶嗶，一起揭開海底的大秘密吧！',
+                discovery: '海底不是平的，有高山、深谷和熱泉！'
+            },
+            {
+                id: 6,
+                unit: '1.6 光、壓力、溫度與鹽度',
+                title: '第 6 關：四寶感官體驗營',
+                shortTitle: '四寶體驗營',
+                sticker: '🔬',
+                stickerName: '四寶科學章',
+                x: 78.5, y: 65,
+                poem: '海面亮亮深海黑，越往深處水越擠；有的海熱有的冰，加很多鹽浮起來！',
+                voiceIntro: '耶～歡迎來到熱鬧的四寶感官體驗營！這裡有光線、壓力、溫度和鹽度四個超好玩的小帳篷，我們一個一個來體驗看看吧！',
+                discovery: '不同地方的海水，光、壓力、溫度和鹽度都不同！'
+            },
+            {
+                id: 7,
+                unit: '1.7 水下滑翔機',
+                title: '第 7 關：潛艇機器人基地',
+                shortTitle: '機器人基地',
+                sticker: '🤖',
+                stickerName: '水下滑翔章',
+                x: 53.5, y: 72,
+                poem: '深海又冷壓力又大，人類下不去沒關係！派出水下滑翔機，不用螺旋槳真厲害，幫我們潛水找秘密！',
+                voiceIntro: '嗶嗶～這裡是帥氣的潛艇機器人基地！深海又黑又冷，人類下不去沒關係，我們派出水下滑翔機，幫我們潛水收集秘密喔！',
+                discovery: '海越深越冷、壓力越大，機器人幫我們探險！'
+            },
+            {
+                id: 8,
+                unit: '1.8 生存空間',
+                title: '第 8 關：生命大城堡終點站',
+                shortTitle: '生命大城堡',
+                sticker: '🏰',
+                stickerName: '海洋博士章',
+                x: 34.5, y: 77,
+                poem: '陸地只能踩地板，大海立體超大間！從海面到最海底，到處都能住生物，海洋是地球最大的家！',
+                voiceIntro: '太棒了～我們終於抵達閃亮亮的生命大城堡囉！快來搖一搖神奇的星空亮粉瓶，再用我們收集到的證據，溫柔地說服迷糊海盜吧！',
+                discovery: '地球 99% 的生存空間在海洋，到處都能住生物！'
+            }
+        ];
+
+        const state = {
+            completed: new Set(),
+            teacherMode: false,
+            soundEnabled: true,
+            currentLevelId: null,
+            isSailing: false,
+            bestVoice: null
+        };
+
+        /* =========================================================
+           2. 音效引擎 & 溫柔活潑台灣中文女聲語音合成 (Web Speech API)
+           ========================================================= */
+        let audioCtx = null;
+        function getAudioCtx() {
+            if (!audioCtx) {
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                if (AudioContext) audioCtx = new AudioContext();
+            }
+            if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+            return audioCtx;
+        }
+
+        function playSound(type) {
+            if (!state.soundEnabled) return;
+            try {
+                const ctx = getAudioCtx();
+                if (!ctx) return;
+                const now = ctx.currentTime;
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+
+                if (type === 'pop') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(540, now);
+                    osc.frequency.exponentialRampToValueAtTime(900, now + 0.12);
+                    gain.gain.setValueAtTime(0.22, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.14);
+                    osc.start(now);
+                    osc.stop(now + 0.14);
+                } else if (type === 'splash') {
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(320, now);
+                    osc.frequency.exponentialRampToValueAtTime(170, now + 0.25);
+                    gain.gain.setValueAtTime(0.22, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.26);
+                    osc.start(now);
+                    osc.stop(now + 0.26);
+                } else if (type === 'sonar') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(1180, now);
+                    gain.gain.setValueAtTime(0.18, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.35);
+                    osc.start(now);
+                    osc.stop(now + 0.35);
+                } else if (type === 'win') {
+                    const notes = [523.25, 659.25, 783.99, 1046.5];
+                    notes.forEach((freq, idx) => {
+                        const o = ctx.createOscillator();
+                        const g = ctx.createGain();
+                        o.type = 'triangle';
+                        o.connect(g);
+                        g.connect(ctx.destination);
+                        o.frequency.setValueAtTime(freq, now + idx * 0.12);
+                        g.gain.setValueAtTime(0.2, now + idx * 0.12);
+                        g.gain.exponentialRampToValueAtTime(0.01, now + idx * 0.12 + 0.32);
+                        o.start(now + idx * 0.12);
+                        o.stop(now + idx * 0.12 + 0.32);
+                    });
+                } else if (type === 'gentle') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(380, now);
+                    osc.frequency.linearRampToValueAtTime(450, now + 0.18);
+                    gain.gain.setValueAtTime(0.18, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.22);
+                    osc.start(now);
+                    osc.stop(now + 0.22);
+                }
+            } catch (e) {}
+        }
+
+        // 自動挑選最溫柔自然的台灣中文女聲
+        function loadBestTaiwanVoice() {
+            if (!('speechSynthesis' in window)) return;
+            const voices = window.speechSynthesis.getVoices();
+            if (!voices || voices.length === 0) return;
+
+            const zhTW = voices.filter(v => v.lang && (v.lang.includes('zh-TW') || v.lang.includes('zh_TW')));
+            const preferredNames = ['HsiaoChen', 'Mei-Jia', 'Meijia', 'Google 國語', 'Yating', 'Hanhan'];
+
+            for (const name of preferredNames) {
+                const found = zhTW.find(v => v.name.includes(name));
+                if (found) {
+                    state.bestVoice = found;
+                    return;
+                }
+            }
+            if (zhTW.length > 0) {
+                state.bestVoice = zhTW[0];
+            } else {
+                const anyZh = voices.find(v => v.lang && v.lang.startsWith('zh'));
+                if (anyZh) state.bestVoice = anyZh;
+            }
+        }
+
+        if ('speechSynthesis' in window) {
+            window.speechSynthesis.onvoiceschanged = loadBestTaiwanVoice;
+        }
+
+        function speakText(text) {
+            if (!state.soundEnabled || !('speechSynthesis' in window)) return;
+            try {
+                window.speechSynthesis.cancel();
+                if (!state.bestVoice) loadBestTaiwanVoice();
+                // 加入自然停頓感
+                const gentleText = text.replace(/～/g, '，');
+                const utter = new SpeechSynthesisUtterance(gentleText);
+                utter.lang = 'zh-TW';
+                if (state.bestVoice) utter.voice = state.bestVoice;
+                utter.rate = 0.92;  // 溫柔清晰的語速
+                utter.pitch = 1.12; // 活潑婉約的微高音調
+                window.speechSynthesis.speak(utter);
+            } catch (e) {}
+        }
+
+        function stopSpeech() {
+            if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+        }
+
+        function speakMapGreeting() {
+            const nextId = getHighestUnlockedLevel();
+            const nextLvl = LEVELS.find(l => l.id === nextId) || LEVELS[0];
+            speakText(`哈囉～小小探險家！今天的海風吹起來好舒服喔～我們可以點選發亮的${nextLvl.shortTitle}，跟波波一起開船去尋寶喔！`);
+        }
+
+        function toggleSound() {
+            state.soundEnabled = !state.soundEnabled;
+            if (!state.soundEnabled) stopSpeech();
+            document.getElementById('sound-icon').textContent = state.soundEnabled ? '🔊' : '🔇';
+            const btn = document.getElementById('btn-sound');
+            btn.querySelector('span:last-child').textContent = state.soundEnabled ? '聲音開' : '聲音關';
+            if (state.soundEnabled) playSound('pop');
+        }
+
+        function toggleTeacherMode() {
+            state.teacherMode = !state.teacherMode;
+            playSound('pop');
+            const btn = document.getElementById('btn-teacher');
+            const icon = document.getElementById('teacher-icon');
+            const text = document.getElementById('teacher-text');
+            if (state.teacherMode) {
+                btn.classList.remove('bg-amber-300', 'text-amber-950', 'border-amber-500');
+                btn.classList.add('bg-purple-500', 'text-white', 'border-purple-700');
+                icon.textContent = '🔓';
+                text.textContent = '老師模式開';
+                showToast('🔓 老師模式已開啟！全島 8 座島嶼都可以自由開船前往喔！');
+            } else {
+                btn.classList.add('bg-amber-300', 'text-amber-950', 'border-amber-500');
+                btn.classList.remove('bg-purple-500', 'text-white', 'border-purple-700');
+                icon.textContent = '🔒';
+                text.textContent = '老師模式';
+                showToast('已切換回一般冒險進度模式');
+            }
+            renderRPGMap();
+        }
+
+        let toastTimer = null;
+        function showToast(msg) {
+            const box = document.getElementById('toast-box');
+            box.textContent = msg;
+            box.classList.remove('hidden');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => box.classList.add('hidden'), 2800);
+        }
+
+        /* =========================================================
+           3. RPG 航海地圖渲染與小船滑行導航
+           ========================================================= */
+        function getHighestUnlockedLevel() {
+            for (let i = 1; i <= 8; i++) {
+                if (!state.completed.has(i)) return i;
+            }
+            return 8;
+        }
+
+        function renderHeaderStickers() {
+            const container = document.getElementById('header-stickers');
+            container.innerHTML = '';
+            LEVELS.forEach(lvl => {
+                const has = state.completed.has(lvl.id);
+                const el = document.createElement('span');
+                el.className = `w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center text-sm sm:text-base border-2 transition ${
+                    has ? 'bg-white border-amber-400 shadow-sm scale-105' : 'bg-amber-200/60 border-amber-300 opacity-50 grayscale'
+                }`;
+                el.textContent = has ? lvl.sticker : '⭐';
+                container.appendChild(el);
+            });
+            document.getElementById('header-count').textContent = `${state.completed.size}/8`;
+        }
+
+        function renderRPGMap() {
+            const layer = document.getElementById('rpg-islands-layer');
+            layer.innerHTML = '';
+            const highest = getHighestUnlockedLevel();
+
+            LEVELS.forEach(lvl => {
+                const isDone = state.completed.has(lvl.id);
+                const isUnlocked = state.teacherMode || lvl.id <= highest;
+                const isCurrent = lvl.id === highest && !isDone;
+
+                const btn = document.createElement('button');
+                btn.style.left = lvl.x + '%';
+                btn.style.top = lvl.y + '%';
+                btn.className = `island-node absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center focus:outline-none ${
+                    isCurrent ? 'island-current-glow z-20' : 'z-10'
+                } ${!isUnlocked ? 'opacity-65 grayscale-[60%] cursor-not-allowed' : 'cursor-pointer'}`;
+
+                btn.onclick = () => {
+                    if (!isUnlocked) {
+                        playSound('gentle');
+                        showToast(`先完成前面的島嶼，就可以開船來「${lvl.shortTitle}」囉！`);
+                        speakText(`先完成前面的島嶼，就可以開船來${lvl.shortTitle}囉！`);
+                        return;
+                    }
+                    sailAndEnterLevel(lvl);
+                };
+
+                btn.innerHTML = `
+                    <div class="relative">
+                        ${ISLAND_SVGS[lvl.id]}
+                        ${isDone ? '<span class="absolute -top-1 -right-1 bg-emerald-500 text-white text-xs sm:text-sm font-black w-6 h-6 sm:w-7 sm:h-7 rounded-full flex items-center justify-center border-2 border-white shadow">✓</span>' : ''}
+                        ${!isUnlocked ? '<span class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-2xl sm:text-3xl drop-shadow">🔒</span>' : ''}
+                    </div>
+                    <div class="mt-0.5 px-2.5 py-0.5 rounded-full border-2 shadow-md text-xs sm:text-sm font-black whitespace-nowrap ${
+                        isCurrent ? 'bg-amber-300 text-amber-950 border-white animate-bounce' :
+                        isDone ? 'bg-emerald-100 text-emerald-900 border-emerald-400' :
+                        'bg-white/95 text-sky-900 border-sky-300'
+                    }">
+                        ${lvl.id}. ${lvl.shortTitle}
+                    </div>
+                `;
+                layer.appendChild(btn);
+            });
+
+            // 將波波小船停靠在目前進度島嶼旁邊
+            const dockLvl = LEVELS.find(l => l.id === highest) || LEVELS[0];
+            const boat = document.getElementById('rpg-boat');
+            boat.style.left = Math.max(8, dockLvl.x - 4) + '%';
+            boat.style.top = Math.max(12, dockLvl.y - 6) + '%';
+        }
+
+        function sailAndEnterLevel(lvl) {
+            if (state.isSailing) return;
+            state.isSailing = true;
+            playSound('splash');
+            speakText(`出發囉～我們開船前往${lvl.shortTitle}！`);
+
+            const boat = document.getElementById('rpg-boat');
+            boat.style.left = lvl.x + '%';
+            boat.style.top = (lvl.y - 4) + '%';
+
+            setTimeout(() => {
+                state.isSailing = false;
+                openLevel(lvl.id);
+            }, 950);
+        }
+
+        function openPassportModal() {
+            playSound('pop');
+            const grid = document.getElementById('passport-grid');
+            grid.innerHTML = '';
+            LEVELS.forEach(lvl => {
+                const has = state.completed.has(lvl.id);
+                const div = document.createElement('div');
+                div.className = `rounded-2xl p-3 border-3 text-center flex flex-col items-center justify-center ${
+                    has ? 'bg-white border-amber-400 shadow-md' : 'bg-amber-100/60 border-dashed border-amber-300 opacity-70'
+                }`;
+                div.innerHTML = `
+                    <div class="text-4xl mb-1 ${has ? '' : 'grayscale opacity-40'}">${lvl.sticker}</div>
+                    <div class="font-black text-sm text-amber-950">${lvl.stickerName}</div>
+                    <div class="text-xs font-bold text-slate-600 mt-1">${has ? lvl.discovery : '等著你去探索喔'}</div>
+                `;
+                grid.appendChild(div);
+            });
+            document.getElementById('modal-passport').classList.remove('hidden');
+        }
+
+        function closePassportModal() {
+            document.getElementById('modal-passport').classList.add('hidden');
+        }
+
+        function goHome() {
+            stopSpeech();
+            playSound('pop');
+            state.currentLevelId = null;
+            document.getElementById('view-level').classList.add('hidden');
+            document.getElementById('view-map').classList.remove('hidden');
+            renderRPGMap();
+        }
+
+        function openLevel(id) {
+            stopSpeech();
+            const lvl = LEVELS.find(l => l.id === id);
+            if (!lvl) return;
+            state.currentLevelId = id;
+
+            document.getElementById('view-map').classList.add('hidden');
+            document.getElementById('view-level').classList.remove('hidden');
+            document.getElementById('level-badge-title').textContent = `${lvl.sticker} ${lvl.title}`;
+            document.getElementById('level-poem').textContent = lvl.poem;
+            document.getElementById('btn-read-poem').onclick = () => speakText(lvl.voiceIntro);
+
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            speakText(lvl.voiceIntro);
+
+            const stage = document.getElementById('game-stage');
+            stage.innerHTML = '';
+            const renderers = { 1: initLevel1, 2: initLevel2, 3: initLevel3, 4: initLevel4, 5: initLevel5, 6: initLevel6, 7: initLevel7, 8: initLevel8 };
+            renderers[id](stage);
+        }
+
+        function completeLevel(id, customMsg) {
+            state.completed.add(id);
+            renderHeaderStickers();
+            playSound('win');
+            launchConfetti();
+
+            const lvl = LEVELS.find(l => l.id === id);
+            const msg = customMsg || `哇～你好棒喔！你收集到了「${lvl.stickerName}」！${lvl.discovery}`;
+            document.getElementById('victory-sticker').textContent = lvl.sticker;
+            document.getElementById('victory-msg').textContent = msg;
+            const nextBtn = document.getElementById('btn-next-level');
+            if (id < 8) {
+                nextBtn.classList.remove('hidden');
+                nextBtn.textContent = `前往第 ${id + 1} 座島 ➡️`;
+            } else {
+                nextBtn.classList.add('hidden');
+            }
+            document.getElementById('modal-victory').classList.remove('hidden');
+            speakText(`太棒了！過關囉！${msg}`);
+        }
+
+        function closeVictoryAndHome() {
+            document.getElementById('modal-victory').classList.add('hidden');
+            goHome();
+        }
+
+        function goNextLevel() {
+            document.getElementById('modal-victory').classList.add('hidden');
+            if (state.currentLevelId && state.currentLevelId < 8) {
+                openLevel(state.currentLevelId + 1);
+            }
+        }
+
+        function launchConfetti() {
+            const colors = ['#f43f5e', '#f59e0b', '#10b981', '#0ea5e9', '#8b5cf6', '#ec4899'];
+            for (let i = 0; i < 36; i++) {
+                const el = document.createElement('div');
+                el.className = 'confetti-piece';
+                el.style.left = Math.random() * 100 + 'vw';
+                el.style.width = (10 + Math.random() * 10) + 'px';
+                el.style.height = (10 + Math.random() * 10) + 'px';
+                el.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+                el.style.borderRadius = Math.random() > 0.5 ? '50%' : '3px';
+                el.style.animationDuration = (2 + Math.random() * 1.8) + 's';
+                document.body.appendChild(el);
+                setTimeout(() => el.remove(), 4000);
+            }
+        }
+
+        function closeCertificate() {
+            document.getElementById('modal-certificate').classList.add('hidden');
+            goHome();
+        }
+
+        /* =========================================================
+           第 1 關（1.1 海洋星球）：《拋接大藍球》
+           ========================================================= */
+        function initLevel1(stage) {
+            let count = 0, oceanCount = 0, landCount = 0;
+
+            stage.innerHTML = `
+                <div class="text-center space-y-5">
+                    <h3 class="text-2xl sm:text-3xl font-black text-sky-800">🌍 任務：拋接大藍球</h3>
+                    <p class="text-xl font-bold text-slate-700">輕輕點一點轉動的大藍球 <span class="text-sky-600 font-black">5 次</span>，看看手指頭會碰到海洋還是陸地喔！</p>
+
+                    <div class="flex justify-center py-2">
+                        <button id="l1-globe" class="w-40 h-40 sm:w-48 sm:h-48 rounded-full bg-gradient-to-br from-sky-300 to-blue-600 border-8 border-white shadow-2xl flex items-center justify-center text-8xl sm:text-9xl hover:scale-105 active:scale-95 transition cursor-pointer">
+                            <span class="animate-spin-slow inline-block">🌍</span>
+                        </button>
+                    </div>
+
+                    <div id="l1-result-banner" class="text-2xl font-black text-sky-700 min-h-[36px]">已拋接：0 / 5 次</div>
+
+                    <div class="grid grid-cols-2 gap-4 max-w-xl mx-auto">
+                        <div class="bg-sky-50 border-3 border-sky-300 rounded-2xl p-4">
+                            <div class="text-xl font-black text-sky-700 mb-2">💧 海洋貼紙 (<span id="l1-ocean-num">0</span>)</div>
+                            <div id="l1-ocean-box" class="flex flex-wrap justify-center gap-2 min-h-[48px] text-3xl"></div>
+                        </div>
+                        <div class="bg-emerald-50 border-3 border-emerald-300 rounded-2xl p-4">
+                            <div class="text-xl font-black text-emerald-700 mb-2">🌿 陸地貼紙 (<span id="l1-land-num">0</span>)</div>
+                            <div id="l1-land-box" class="flex flex-wrap justify-center gap-2 min-h-[48px] text-3xl"></div>
+                        </div>
+                    </div>
+
+                    <div id="l1-quiz" class="hidden bg-amber-50 border-4 border-amber-400 rounded-3xl p-5 max-w-xl mx-auto animate-pop">
+                        <p class="text-2xl font-black text-amber-900 mb-4">❓ 數一數貼紙，地球上哪一個比較多呢？</p>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <button id="l1-ans-ocean" class="game-btn bg-sky-500 hover:bg-sky-400 text-white font-black text-2xl py-4 px-4 rounded-2xl border-2 border-sky-700">
+                                💧 海洋比較多 (71%)
+                            </button>
+                            <button id="l1-ans-land" class="game-btn bg-emerald-500 hover:bg-emerald-400 text-white font-black text-2xl py-4 px-4 rounded-2xl border-2 border-emerald-700">
+                                🌿 陸地比較多 (29%)
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            const globeBtn = document.getElementById('l1-globe');
+            globeBtn.onclick = () => {
+                if (count >= 5) return;
+                count++;
+                playSound('pop');
+                globeBtn.classList.add('animate-shake');
+                setTimeout(() => globeBtn.classList.remove('animate-shake'), 400);
+
+                let isOcean = Math.random() < 0.71;
+                if (count === 4 && oceanCount < 2) isOcean = true;
+                if (count === 5 && oceanCount < 3) isOcean = true;
+
+                if (isOcean) {
+                    oceanCount++;
+                    document.getElementById('l1-ocean-num').textContent = oceanCount;
+                    document.getElementById('l1-ocean-box').innerHTML += '<span class="animate-pop inline-block">💧</span>';
+                    document.getElementById('l1-result-banner').textContent = `第 ${count} 次：點到藍藍的海洋 💧！`;
+                } else {
+                    landCount++;
+                    document.getElementById('l1-land-num').textContent = landCount;
+                    document.getElementById('l1-land-box').innerHTML += '<span class="animate-pop inline-block">🌿</span>';
+                    document.getElementById('l1-result-banner').textContent = `第 ${count} 次：點到綠綠的陸地 🌿！`;
+                }
+
+                if (count === 5) {
+                    globeBtn.disabled = true;
+                    document.getElementById('l1-quiz').classList.remove('hidden');
+                    speakText('好棒喔！我們一起數一數貼紙，地球上是海洋比較多，還是陸地比較多呢？');
+                }
+            };
+
+            document.getElementById('l1-ans-ocean').onclick = () => {
+                completeLevel(1, '答對囉～地球有百分之七十一都是海洋，就像一顆美麗的大藍球呢！');
+            };
+            document.getElementById('l1-ans-land').onclick = () => {
+                playSound('gentle');
+                showToast('沒關係喔～再數一數上面的貼紙，藍色水滴是不是比較多呢？💧');
+                speakText('沒關係喔，小小科學家本來就會一直猜猜看，再數一數藍色的海洋貼紙，是不是比較多呢？');
+            };
+        }
+
+        /* =========================================================
+           第 2 關（1.2 模擬洋流）：《冰火小水兵》
+           ========================================================= */
+        function initLevel2(stage) {
+            const done = { ice: false, hot: false, wind: false };
+
+            stage.innerHTML = `
+                <div class="text-center space-y-5">
+                    <h3 class="text-2xl sm:text-3xl font-black text-sky-800">🌊 任務：冰火小水兵</h3>
+                    <p id="l2-status" class="text-xl font-bold text-slate-700">點點看下面 3 個魔法按鈕，看看水箱裡的海水怎麼動起來！</p>
+
+                    <div class="relative max-w-2xl mx-auto h-64 sm:h-72 bg-gradient-to-b from-sky-100 to-sky-200 border-8 border-slate-300 rounded-3xl overflow-hidden shadow-inner">
+                        <div id="l2-wave" class="absolute top-6 left-0 right-0 h-4 bg-sky-300/60 rounded-full"></div>
+
+                        <div id="l2-ice-layer" class="hidden absolute inset-0 pointer-events-none">
+                            <div class="absolute top-6 left-8 text-5xl animate-bounce">🧊</div>
+                            <div class="absolute top-16 left-12 text-3xl font-black text-blue-700 animate-bounce">⬇️⬇️⬇️</div>
+                            <div class="absolute bottom-0 left-0 right-0 h-20 bg-blue-500/80 flex items-center justify-center text-white font-black text-xl animate-pop">
+                                ❄️ 冰冷藍水往下溜，沿著水底流動！
+                            </div>
+                        </div>
+
+                        <div id="l2-hot-layer" class="hidden absolute inset-0 pointer-events-none">
+                            <div class="absolute top-6 right-8 text-5xl animate-pulse">🔥</div>
+                            <div class="absolute top-8 left-0 right-0 h-16 bg-rose-500/80 flex items-center justify-center text-white font-black text-xl animate-pop">
+                                🔥 溫暖紅水往上飄，浮在水面上！
+                            </div>
+                        </div>
+
+                        <div id="l2-wind-layer" class="hidden absolute top-1 left-0 right-0 flex justify-around text-4xl wave-anim pointer-events-none">
+                            <span>💨</span><span>💨</span><span>💨</span><span>💨</span>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 max-w-2xl mx-auto">
+                        <button id="l2-btn-ice" class="game-btn bg-blue-500 hover:bg-blue-400 text-white font-black text-xl py-4 px-3 rounded-2xl border-2 border-blue-700">
+                            ❄️ 放藍色冰塊
+                        </button>
+                        <button id="l2-btn-hot" class="game-btn bg-rose-500 hover:bg-rose-400 text-white font-black text-xl py-4 px-3 rounded-2xl border-2 border-rose-700">
+                            🔥 倒紅色溫水
+                        </button>
+                        <button id="l2-btn-wind" class="game-btn bg-teal-500 hover:bg-teal-400 text-white font-black text-xl py-4 px-3 rounded-2xl border-2 border-teal-700">
+                            💨 吹吹大風
+                        </button>
+                    </div>
+                </div>
+            `;
+
+            function checkAll() {
+                if (done.ice && done.hot && done.wind) {
+                    setTimeout(() => {
+                        completeLevel(2, '哇～你發現了好大的秘密！冷水往下沉、熱水往上飄，風兒也能推動洋流喔！');
+                    }, 1200);
+                }
+            }
+
+            document.getElementById('l2-btn-ice').onclick = (e) => {
+                playSound('splash');
+                done.ice = true;
+                document.getElementById('l2-ice-layer').classList.remove('hidden');
+                e.currentTarget.innerHTML = '✅ 藍冰水往下溜！';
+                document.getElementById('l2-status').textContent = '哇～冰冷的藍水重重的，溜到水底去了！';
+                speakText('哇～你看，冰冷的藍水重重的，往下溜到水底去了呢！');
+                checkAll();
+            };
+
+            document.getElementById('l2-btn-hot').onclick = (e) => {
+                playSound('splash');
+                done.hot = true;
+                document.getElementById('l2-hot-layer').classList.remove('hidden');
+                e.currentTarget.innerHTML = '✅ 紅溫水往上飄！';
+                document.getElementById('l2-status').textContent = '好漂亮喔！溫暖的紅水輕飄飄，浮到水面上了！';
+                speakText('好漂亮喔！溫暖的紅水輕飄飄的，往上浮到水面上了！');
+                checkAll();
+            };
+
+            document.getElementById('l2-btn-wind').onclick = (e) => {
+                playSound('pop');
+                done.wind = true;
+                document.getElementById('l2-wind-layer').classList.remove('hidden');
+                document.getElementById('l2-wave').classList.add('wave-anim');
+                e.currentTarget.innerHTML = '✅ 風兒推動海水！';
+                document.getElementById('l2-status').textContent = '呼呼呼～風兒輕輕一吹，海水就往前流動了！';
+                speakText('呼呼呼～風兒輕輕一吹，就把海水往前推動了呢！');
+                checkAll();
+            };
+        }
+
+        /* =========================================================
+           第 3 關（1.3 海水分層）：《彩虹蛋糕水箱 ＆ 摸摸冷熱牆》
+           ========================================================= */
+        function initLevel3(stage) {
+            let step = 1; // 1:綠(冰鹹) 2:紅(溫淡) 3:藍(冰淡) 4:摸摸看
+            let touchedTop = false, touchedBottom = false;
+
+            stage.innerHTML = `
+                <div class="text-center space-y-4">
+                    <h3 class="text-2xl sm:text-3xl font-black text-sky-800">🍰 任務：彩虹蛋糕水箱</h3>
+
+                    <div id="l3-prompt" class="bg-emerald-50 border-3 border-emerald-400 rounded-2xl p-4 max-w-xl mx-auto">
+                        <p class="text-2xl font-black text-emerald-900">🧪 第 1 杯：綠色魔法水（又冰 ❄️ 又鹹 🧂）</p>
+                        <p class="text-lg font-bold text-emerald-700 mt-1">猜猜看～它倒進水箱後，會浮在上面還是沉在下面呢？</p>
+                    </div>
+
+                    <div id="l3-btns" class="grid grid-cols-2 gap-4 max-w-lg mx-auto">
+                        <button onclick="l3Predict('up')" class="game-btn bg-amber-400 hover:bg-amber-300 text-amber-950 font-black text-2xl py-4 rounded-2xl border-2 border-amber-600">
+                            ⬆️ 浮在上面
+                        </button>
+                        <button onclick="l3Predict('down')" class="game-btn bg-indigo-500 hover:bg-indigo-400 text-white font-black text-2xl py-4 rounded-2xl border-2 border-indigo-700">
+                            ⬇️ 沉在下面
+                        </button>
+                    </div>
+
+                    <!-- 彩虹蛋糕水箱 -->
+                    <div class="relative max-w-xl mx-auto h-64 bg-sky-100 border-8 border-slate-300 rounded-3xl overflow-hidden shadow-inner flex flex-col justify-between">
+                        <button id="l3-red-layer" onclick="l3Touch('top')" class="h-1/3 bg-rose-500/85 text-white font-black text-lg sm:text-xl flex items-center justify-center opacity-0 transition-all duration-700 cursor-default">
+                            🔴 又溫又淡：浮在最上面曬太陽！
+                        </button>
+                        <div id="l3-blue-layer" class="h-1/3 bg-sky-500/80 text-white font-black text-lg sm:text-xl flex items-center justify-center opacity-0 transition-all duration-700">
+                            🔵 冰冰淡水：排在中間層！
+                        </div>
+                        <button id="l3-green-layer" onclick="l3Touch('bottom')" class="h-1/3 bg-emerald-600/85 text-white font-black text-lg sm:text-xl flex items-center justify-center opacity-0 transition-all duration-700 cursor-default">
+                            🟢 又冰又鹹：重重的沉在最下面！
+                        </button>
+                    </div>
+                </div>
+            `;
+
+            window.l3Predict = (choice) => {
+                playSound('splash');
+                if (step === 1) {
+                    const msg = choice === 'down'
+                        ? '答對了喔！又冰又鹹的綠水重重的，沉在最下面睡覺覺！'
+                        : '沒關係喔～我們找到新證據了！原來又冰又鹹的綠水會沉在最下面呢！';
+                    showToast(msg);
+                    speakText(msg);
+                    document.getElementById('l3-green-layer').classList.remove('opacity-0');
+                    step = 2;
+                    setTimeout(() => {
+                        document.getElementById('l3-prompt').className = 'bg-rose-50 border-3 border-rose-400 rounded-2xl p-4 max-w-xl mx-auto animate-pop';
+                        document.getElementById('l3-prompt').innerHTML = `
+                            <p class="text-2xl font-black text-rose-900">🧪 第 2 杯：紅色魔法水（又溫 🔥 又淡 💧）</p>
+                            <p class="text-lg font-bold text-rose-700 mt-1">猜猜看～它會浮在上面，還是沉在下面呢？</p>
+                        `;
+                    }, 900);
+                } else if (step === 2) {
+                    const msg = choice === 'up'
+                        ? '太棒了！又溫又淡的紅水輕飄飄，浮在最上面曬太陽！'
+                        : '哇～找到新證據囉！原來又溫又淡的紅水會浮在最上面呢！';
+                    showToast(msg);
+                    speakText(msg);
+                    document.getElementById('l3-red-layer').classList.remove('opacity-0');
+                    step = 3;
+                    setTimeout(() => {
+                        document.getElementById('l3-blue-layer').classList.remove('opacity-0');
+                        document.getElementById('l3-btns').classList.add('hidden');
+                        document.getElementById('l3-prompt').className = 'bg-amber-50 border-3 border-amber-400 rounded-2xl p-4 max-w-xl mx-auto animate-pop';
+                        document.getElementById('l3-prompt').innerHTML = `
+                            <p class="text-2xl font-black text-amber-900">✋ 最後一步：摸摸冷熱牆！</p>
+                            <p class="text-lg font-bold text-amber-800 mt-1">請點一點水箱的「最上面紅色」和「最下面綠色」，感受溫度喔！</p>
+                        `;
+                        document.getElementById('l3-red-layer').classList.add('cursor-pointer', 'hover:brightness-110');
+                        document.getElementById('l3-green-layer').classList.add('cursor-pointer', 'hover:brightness-110');
+                        speakText('哇～水箱變成三層彩虹蛋糕囉！請你用手點一點最上面的紅色，再點一點最下面的綠色，摸摸看溫度有什麼不一樣喔！');
+                        step = 4;
+                    }, 1200);
+                }
+            };
+
+            window.l3Touch = (pos) => {
+                if (step !== 4) return;
+                playSound('pop');
+                if (pos === 'top') {
+                    touchedTop = true;
+                    document.getElementById('l3-red-layer').textContent = '✋ 摸起來溫溫熱熱的好舒服！✅';
+                    speakText('上面摸起來溫溫熱熱的，好舒服喔！');
+                } else {
+                    touchedBottom = true;
+                    document.getElementById('l3-green-layer').textContent = '✋ 摸起來冰冰涼涼的好涼快！✅';
+                    speakText('下面摸起來冰冰涼涼的，好涼快喔！');
+                }
+                if (touchedTop && touchedBottom) {
+                    step = 5;
+                    setTimeout(() => {
+                        completeLevel(3, '水箱變成漂亮的彩虹分層蛋糕囉！大海會因為溫度和鹹度分成好多層呢！');
+                    }, 1200);
+                }
+            };
+        }
+
+        /* =========================================================
+           第 4 關（1.4 認識洋流）：《黃色小鴨大冒險》
+           ========================================================= */
+        function initLevel4(stage) {
+            let currentStep = 0;
+            const duckCoords = [
+                { x: 10, y: 65, label: '出發囉！太平洋起點' },
+                { x: 30, y: 30, label: '哇～小鴨搭上暖暖的紅色洋流囉！' },
+                { x: 55, y: 25, label: '順著箭頭往前漂，好輕鬆喔！' },
+                { x: 75, y: 60, label: '轉彎搭上涼涼的藍色寒流！' },
+                { x: 88, y: 32, label: '耶～小鴨平安抵達大西洋終點站囉！' }
+            ];
+
+            stage.innerHTML = `
+                <div class="text-center space-y-4">
+                    <h3 class="text-2xl sm:text-3xl font-black text-sky-800">🦆 任務：黃色小鴨大冒險</h3>
+                    <p id="l4-msg" class="text-xl font-bold text-amber-700">點一點跳動的 <span class="bg-amber-200 px-2 py-0.5 rounded-lg">1 號箭頭</span>，帶小鴨出發旅行吧！</p>
+
+                    <div class="relative max-w-3xl mx-auto h-72 sm:h-80 bg-gradient-to-br from-sky-300 to-blue-500 rounded-3xl border-4 border-sky-200 overflow-hidden shadow-inner">
+                        <div class="absolute top-4 left-4 bg-emerald-400/90 text-emerald-950 font-black px-3 py-1 rounded-2xl text-sm">🏔️ 太平洋</div>
+                        <div class="absolute top-4 right-4 bg-emerald-400/90 text-emerald-950 font-black px-3 py-1 rounded-2xl text-sm">🏖️ 大西洋</div>
+                        <div class="absolute bottom-6 left-1/2 -translate-x-1/2 w-28 h-24 bg-emerald-500/85 rounded-full flex items-center justify-center text-white font-black text-sm shadow">🏝️ 綠色小島</div>
+
+                        <svg class="absolute inset-0 w-full h-full pointer-events-none" viewBox="0 0 100 100" preserveAspectRatio="none">
+                            <path d="M 10 65 Q 20 35 30 30 T 55 25 T 75 60 T 88 32" fill="none" stroke="rgba(255,255,255,0.7)" stroke-width="2.5" stroke-dasharray="3,2"/>
+                        </svg>
+
+                        <button id="l4-pt-1" onclick="l4Move(1)" style="left: 30%; top: 30%;" class="game-btn absolute -translate-x-1/2 -translate-y-1/2 bg-rose-500 text-white font-black text-lg px-3 py-2 rounded-full border-4 border-yellow-300 animate-bounce z-10">
+                            1️⃣ 紅暖流 ➡️
+                        </button>
+                        <button id="l4-pt-2" onclick="l4Move(2)" style="left: 55%; top: 25%;" class="game-btn absolute -translate-x-1/2 -translate-y-1/2 bg-rose-500/60 text-white font-black text-lg px-3 py-2 rounded-full border-2 border-white z-10" disabled>
+                            2️⃣ 紅暖流 ➡️
+                        </button>
+                        <button id="l4-pt-3" onclick="l4Move(3)" style="left: 75%; top: 60%;" class="game-btn absolute -translate-x-1/2 -translate-y-1/2 bg-blue-600/60 text-white font-black text-lg px-3 py-2 rounded-full border-2 border-white z-10" disabled>
+                            3️⃣ 藍寒流 ↘️
+                        </button>
+                        <button id="l4-pt-4" onclick="l4Move(4)" style="left: 88%; top: 32%;" class="game-btn absolute -translate-x-1/2 -translate-y-1/2 bg-amber-400/60 text-amber-950 font-black text-lg px-3 py-2 rounded-full border-2 border-white z-10" disabled>
+                            4️⃣ 終點 🏁
+                        </button>
+
+                        <div id="l4-duck" style="left: 10%; top: 65%;" class="absolute -translate-x-1/2 -translate-y-1/2 text-5xl sm:text-6xl transition-all duration-700 ease-in-out z-20 drop-shadow-lg">
+                            🦆
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            window.l4Move = (step) => {
+                if (step !== currentStep + 1) return;
+                currentStep = step;
+                playSound('splash');
+
+                const duck = document.getElementById('l4-duck');
+                const coord = duckCoords[step];
+                duck.style.left = coord.x + '%';
+                duck.style.top = coord.y + '%';
+
+                const curBtn = document.getElementById(`l4-pt-${step}`);
+                curBtn.classList.remove('animate-bounce', 'border-yellow-300');
+                curBtn.disabled = true;
+                curBtn.classList.add('opacity-50');
+
+                document.getElementById('l4-msg').textContent = coord.label;
+                speakText(coord.label);
+
+                if (step < 4) {
+                    const nextBtn = document.getElementById(`l4-pt-${step + 1}`);
+                    nextBtn.disabled = false;
+                    nextBtn.classList.remove('opacity-50', 'bg-rose-500/60', 'bg-blue-600/60', 'bg-amber-400/60');
+                    nextBtn.classList.add('animate-bounce', 'border-4', 'border-yellow-300');
+                    if (step + 1 === 2) nextBtn.classList.add('bg-rose-500');
+                    if (step + 1 === 3) nextBtn.classList.add('bg-blue-600');
+                    if (step + 1 === 4) nextBtn.classList.add('bg-amber-400');
+                } else {
+                    setTimeout(() => {
+                        completeLevel(4, '好棒喔！黃色小鴨順著洋流高速公路，開開心心地環遊世界囉！');
+                    }, 1100);
+                }
+            };
+        }
+
+        /* =========================================================
+           第 5 關（1.5 海床）：《聲納探測船》
+           ========================================================= */
+        function initLevel5(stage) {
+            const probed = new Set();
+            const points = [
+                { id: 1, x: 16, y: 78 },
+                { id: 2, x: 38, y: 42 },
+                { id: 3, x: 64, y: 86 },
+                { id: 4, x: 84, y: 55 }
+            ];
+
+            stage.innerHTML = `
+                <div class="text-center space-y-4">
+                    <h3 class="text-2xl sm:text-3xl font-black text-sky-800">🚢 任務：聲納探測船</h3>
+                    <p id="l5-hint" class="text-xl font-bold text-slate-700">點點看下面的 <span class="text-indigo-600 font-black">4 個聲納按鈕</span>，量量看海底有多深喔！</p>
+
+                    <div class="relative max-w-3xl mx-auto h-72 sm:h-80 rounded-3xl border-4 border-indigo-300 overflow-hidden bg-sky-200 shadow-inner">
+                        <div class="h-20 bg-gradient-to-b from-sky-100 to-sky-200 relative border-b-4 border-sky-400">
+                            <div id="l5-ship" style="left: 16%;" class="absolute bottom-1 -translate-x-1/2 text-5xl transition-all duration-500 z-20">🚢</div>
+                        </div>
+
+                        <div class="relative h-52 sm:h-60 bg-gradient-to-b from-blue-600 to-indigo-950">
+                            <svg class="absolute inset-0 w-full h-full" viewBox="0 0 100 100" preserveAspectRatio="none">
+                                <polygon points="0,100 0,70 16,78 38,42 64,86 84,55 100,65 100,100" fill="#475569" stroke="#94a3b8" stroke-width="1.5"/>
+                            </svg>
+                            <div id="l5-labels" class="hidden absolute inset-0 pointer-events-none font-black text-sm sm:text-base text-yellow-300 drop-shadow">
+                                <span style="left:38%; top:24%;" class="absolute -translate-x-1/2">⛰️ 海底高山</span>
+                                <span style="left:64%; top:72%;" class="absolute -translate-x-1/2">🕳️ 超深海溝</span>
+                                <span style="left:84%; top:38%;" class="absolute -translate-x-1/2">♨️ 海底熱泉</span>
+                            </div>
+
+                            <div id="l5-curtain" class="absolute inset-0 bg-blue-700/95 transition-opacity duration-1000 flex items-center justify-center">
+                                <span class="text-white/35 font-black text-2xl sm:text-3xl tracking-widest">神秘海底布幕</span>
+                            </div>
+
+                            <svg class="absolute inset-0 w-full h-full pointer-events-none z-10" viewBox="0 0 100 100" preserveAspectRatio="none">
+                                <polyline id="l5-line" points="" fill="none" stroke="#fde047" stroke-width="2" stroke-dasharray="3,2"/>
+                            </svg>
+                            <div id="l5-dots-layer" class="absolute inset-0 pointer-events-none z-10"></div>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 max-w-2xl mx-auto">
+                        ${points.map(p => `
+                            <button id="l5-btn-${p.id}" onclick="l5Probe(${p.id})" class="game-btn bg-indigo-500 hover:bg-indigo-400 text-white font-black text-lg py-3 rounded-2xl border-2 border-indigo-700">
+                                📡 探測點 ${p.id}
+                            </button>
+                        `).join('')}
+                    </div>
+
+                    <div id="l5-reveal-wrap" class="hidden pt-2 animate-pop">
+                        <button onclick="l5Reveal()" class="game-btn bg-amber-400 hover:bg-amber-300 text-amber-950 font-black text-2xl px-8 py-4 rounded-2xl border-4 border-amber-500 animate-bounce">
+                            ✨ 掀開神秘海幕！
+                        </button>
+                    </div>
+                </div>
+            `;
+
+            window.l5Probe = (pid) => {
+                const pt = points.find(p => p.id === pid);
+                if (!pt) return;
+                playSound('sonar');
+                probed.add(pid);
+                document.getElementById('l5-ship').style.left = pt.x + '%';
+
+                const btn = document.getElementById(`l5-btn-${pid}`);
+                btn.disabled = true;
+                btn.innerHTML = '✅ 已量測';
+                btn.classList.replace('bg-indigo-500', 'bg-emerald-500');
+
+                const dot = document.createElement('div');
+                dot.style.left = pt.x + '%';
+                dot.style.top = pt.y + '%';
+                dot.className = 'absolute -translate-x-1/2 -translate-y-1/2 w-5 h-5 bg-yellow-300 rounded-full border-2 border-white shadow-lg animate-pop';
+                document.getElementById('l5-dots-layer').appendChild(dot);
+
+                const sorted = points.filter(p => probed.has(p.id));
+                document.getElementById('l5-line').setAttribute('points', sorted.map(p => `${p.x},${p.y}`).join(' '));
+
+                if (probed.size === 4) {
+                    document.getElementById('l5-hint').textContent = '四個點都量好囉！快按下「掀開神秘海幕」看看海底吧！';
+                    document.getElementById('l5-reveal-wrap').classList.remove('hidden');
+                    speakText('哇～四個點都量好囉！快按下掀開神秘海幕，看看海底到底長什麼樣子吧！');
+                }
+            };
+
+            window.l5Reveal = () => {
+                playSound('win');
+                document.getElementById('l5-curtain').classList.add('opacity-0', 'pointer-events-none');
+                document.getElementById('l5-labels').classList.remove('hidden');
+                document.getElementById('l5-reveal-wrap').classList.add('hidden');
+                document.getElementById('l5-hint').textContent = '哇！原來海底凹凸不平，有高山、深溝還有熱泉呢！';
+                setTimeout(() => {
+                    completeLevel(5, '你用聲納發現了海底的大秘密！原來海底有高山、深谷和熱泉喔！');
+                }, 1500);
+            };
+        }
+
+        /* =========================================================
+           第 6 關（1.6 光、壓力、溫度與鹽度）：《四寶感官體驗營》
+           ========================================================= */
+        function initLevel6(stage) {
+            const stations = { light: false, pressure: false, temp: false, salt: false };
+            let pressDepth = 0, saltCount = 0, tempIceDone = false, tempHotDone = false;
+
+            stage.innerHTML = `
+                <div class="space-y-4">
+                    <h3 class="text-2xl sm:text-3xl font-black text-sky-800 text-center">🔬 任務：四寶感官體驗營</h3>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <!-- 1. 光線站 -->
+                        <div class="rounded-3xl border-4 border-sky-300 p-4 bg-sky-50 space-y-3">
+                            <div class="flex justify-between items-center">
+                                <h4 class="text-xl font-black text-sky-900">🔦 1. 光線帳篷</h4>
+                                <span id="badge-light" class="text-sm font-black bg-white px-2.5 py-1 rounded-full text-slate-500">未完成</span>
+                            </div>
+                            <div id="l6-light-box" class="h-28 rounded-2xl flex flex-col items-center justify-center text-white font-black text-xl transition-colors duration-300" style="background-color: #38bdf8;">
+                                <span id="l6-light-icon" class="text-4xl">☀️</span>
+                                <span id="l6-light-txt">海面：亮晶晶！</span>
+                            </div>
+                            <label class="block font-bold text-slate-700 text-center">拖拉滑桿往深海潛水 ⬇️</label>
+                            <input id="l6-light-slider" type="range" min="0" max="100" value="0" class="w-full h-4 accent-sky-600 cursor-pointer">
+                        </div>
+
+                        <!-- 2. 壓力站 -->
+                        <div class="rounded-3xl border-4 border-indigo-300 p-4 bg-indigo-50 space-y-3">
+                            <div class="flex justify-between items-center">
+                                <h4 class="text-xl font-black text-indigo-900">💥 2. 壓力帳篷</h4>
+                                <span id="badge-pressure" class="text-sm font-black bg-white px-2.5 py-1 rounded-full text-slate-500">未完成</span>
+                            </div>
+                            <div class="h-28 rounded-2xl bg-indigo-200 flex items-center justify-center gap-4 px-2">
+                                <div id="l6-cup" class="text-6xl transition-transform duration-500">🥤</div>
+                                <div id="l6-press-txt" class="font-black text-indigo-900 text-lg">海面：杯子原本大小</div>
+                            </div>
+                            <button id="l6-press-btn" class="game-btn w-full bg-indigo-500 hover:bg-indigo-400 text-white font-black text-lg py-2.5 rounded-2xl">
+                                👐 往下壓水桶（點 3 次）
+                            </button>
+                        </div>
+
+                        <!-- 3. 溫度站 -->
+                        <div class="rounded-3xl border-4 border-rose-300 p-4 bg-rose-50 space-y-3">
+                            <div class="flex justify-between items-center">
+                                <h4 class="text-xl font-black text-rose-900">🌡️ 3. 溫度帳篷</h4>
+                                <span id="badge-temp" class="text-sm font-black bg-white px-2.5 py-1 rounded-full text-slate-500">未完成</span>
+                            </div>
+                            <p class="font-bold text-slate-700 text-center text-sm">點一點杯子，幫它們貼上感覺貼紙！</p>
+                            <div class="grid grid-cols-2 gap-3">
+                                <button id="l6-ice-cup" class="game-btn bg-blue-100 hover:bg-blue-200 border-3 border-blue-400 rounded-2xl p-3 text-center">
+                                    <div class="text-4xl">🧊</div>
+                                    <div id="l6-ice-lbl" class="font-black text-blue-800 mt-1">點我摸冰水</div>
+                                </button>
+                                <button id="l6-hot-cup" class="game-btn bg-red-100 hover:bg-red-200 border-3 border-red-400 rounded-2xl p-3 text-center">
+                                    <div class="text-4xl">♨️</div>
+                                    <div id="l6-hot-lbl" class="font-black text-red-800 mt-1">點我摸熱水</div>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- 4. 鹽度站 -->
+                        <div class="rounded-3xl border-4 border-amber-300 p-4 bg-amber-50 space-y-3">
+                            <div class="flex justify-between items-center">
+                                <h4 class="text-xl font-black text-amber-900">🧂 4. 鹽度帳篷</h4>
+                                <span id="badge-salt" class="text-sm font-black bg-white px-2.5 py-1 rounded-full text-slate-500">未完成</span>
+                            </div>
+                            <div class="relative h-28 rounded-2xl bg-sky-200 border-2 border-sky-400 overflow-hidden flex items-center justify-center">
+                                <div id="l6-ketchup" style="bottom: 8px;" class="absolute text-4xl transition-all duration-500">🍅</div>
+                                <span id="l6-salt-txt" class="text-sm font-black text-sky-900 absolute top-2">淡水：番茄醬包沉在底下</span>
+                            </div>
+                            <button id="l6-salt-btn" class="game-btn w-full bg-amber-400 hover:bg-amber-300 text-amber-950 font-black text-lg py-2.5 rounded-2xl">
+                                🧂 加一匙鹽巴 (0/3)
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            function markStation(key, msg) {
+                if (stations[key]) return;
+                stations[key] = true;
+                const badge = document.getElementById(`badge-${key}`);
+                badge.textContent = '✅ 完成';
+                badge.className = 'text-sm font-black bg-emerald-500 text-white px-2.5 py-1 rounded-full';
+                playSound('pop');
+                if (msg) speakText(msg);
+
+                if (stations.light && stations.pressure && stations.temp && stations.salt) {
+                    setTimeout(() => {
+                        completeLevel(6, '四個魔法帳篷全部體驗完成！你認識了光線、壓力、溫度和鹽度喔！');
+                    }, 1100);
+                }
+            }
+
+            document.getElementById('l6-light-slider').oninput = (e) => {
+                const val = Number(e.target.value);
+                const box = document.getElementById('l6-light-box');
+                const icon = document.getElementById('l6-light-icon');
+                const txt = document.getElementById('l6-light-txt');
+                if (val < 35) {
+                    box.style.backgroundColor = '#38bdf8'; icon.textContent = '☀️'; txt.textContent = '海面：亮晶晶！';
+                } else if (val < 80) {
+                    box.style.backgroundColor = '#1e40af'; icon.textContent = '🌙'; txt.textContent = '中層海：暗暗的深藍色';
+                } else {
+                    box.style.backgroundColor = '#0f172a'; icon.textContent = '🌑'; txt.textContent = '深海：黑漆漆沒有光！';
+                    markStation('light', '哇～深海黑漆漆的，原來陽光照不到這麼深的地方呢！');
+                }
+            };
+
+            document.getElementById('l6-press-btn').onclick = (e) => {
+                if (pressDepth >= 3) return;
+                pressDepth++;
+                playSound('splash');
+                const scales = [1, 0.8, 0.6, 0.42];
+                const labels = ['', '越潛越深，杯子變小了！', '好擠呀！水壓把杯子抱緊緊！', '深海壓力超大，杯子被壓扁了！'];
+                document.getElementById('l6-cup').style.transform = `scale(${scales[pressDepth]})`;
+                document.getElementById('l6-press-txt').textContent = labels[pressDepth];
+                if (pressDepth === 3) {
+                    e.currentTarget.textContent = '✅ 深海壓力超大！';
+                    e.currentTarget.disabled = true;
+                    markStation('pressure', '越往深處，水的壓力越大，杯子都被壓扁了呢！');
+                }
+            };
+
+            document.getElementById('l6-ice-cup').onclick = () => {
+                playSound('pop'); tempIceDone = true;
+                document.getElementById('l6-ice-lbl').textContent = '🥶 好冰！';
+                if (tempIceDone && tempHotDone) markStation('temp', '有的海水好冰，有的海水暖暖的喔！');
+            };
+            document.getElementById('l6-hot-cup').onclick = () => {
+                playSound('pop'); tempHotDone = true;
+                document.getElementById('l6-hot-lbl').textContent = '🥵 好熱！';
+                if (tempIceDone && tempHotDone) markStation('temp', '有的海水好冰，有的海水暖暖的喔！');
+            };
+
+            document.getElementById('l6-salt-btn').onclick = (e) => {
+                if (saltCount >= 3) return;
+                saltCount++;
+                playSound('splash');
+                const bottoms = [8, 24, 46, 66];
+                document.getElementById('l6-ketchup').style.bottom = bottoms[saltCount] + 'px';
+                e.currentTarget.textContent = `🧂 加一匙鹽巴 (${saltCount}/3)`;
+                if (saltCount === 3) {
+                    document.getElementById('l6-salt-txt').textContent = '濃鹽水：番茄醬包浮起來了！✨';
+                    e.currentTarget.textContent = '✅ 鹽分高，浮起來了！';
+                    e.currentTarget.disabled = true;
+                    markStation('salt', '好神奇喔！加了很多鹽巴，番茄醬包就浮起來了！');
+                } else {
+                    document.getElementById('l6-salt-txt').textContent = '慢慢浮上來囉...';
+                }
+            };
+        }
+
+        /* =========================================================
+           第 7 關（1.7 水下滑翔機）：《機器人探險任務》
+           ========================================================= */
+        function initLevel7(stage) {
+            let f1 = false, f2 = false;
+
+            stage.innerHTML = `
+                <div class="text-center space-y-5">
+                    <h3 class="text-2xl sm:text-3xl font-black text-sky-800">🤖 任務：水下滑翔機大探險</h3>
+                    <p id="l7-hint" class="text-xl font-bold text-slate-700">點擊「派出滑翔機 🤖」，先去測量 1 樓和 2 樓的海水喔！</p>
+
+                    <div class="max-w-2xl mx-auto space-y-3">
+                        <div class="rounded-2xl bg-sky-300 border-4 border-sky-400 p-4 flex flex-wrap items-center justify-between gap-3">
+                            <div class="text-left">
+                                <span class="bg-white text-sky-800 font-black px-3 py-1 rounded-full text-sm">1 樓：淺海</span>
+                                <div id="l7-f1-data" class="text-xl font-black text-sky-950 mt-1">❓ 還沒測量</div>
+                            </div>
+                            <button id="l7-btn-f1" class="game-btn bg-amber-400 hover:bg-amber-300 text-amber-950 font-black text-lg px-5 py-3 rounded-2xl">
+                                🤖 派出滑翔機
+                            </button>
+                        </div>
+
+                        <div class="rounded-2xl bg-blue-600 border-4 border-blue-700 p-4 flex flex-wrap items-center justify-between gap-3 text-white">
+                            <div class="text-left">
+                                <span class="bg-white text-blue-800 font-black px-3 py-1 rounded-full text-sm">2 樓：中海</span>
+                                <div id="l7-f2-data" class="text-xl font-black mt-1">❓ 還沒測量</div>
+                            </div>
+                            <button id="l7-btn-f2" class="game-btn bg-amber-400 hover:bg-amber-300 text-amber-950 font-black text-lg px-5 py-3 rounded-2xl">
+                                🤖 派出滑翔機
+                            </button>
+                        </div>
+
+                        <div class="rounded-2xl bg-slate-900 border-4 border-indigo-500 p-4 text-white">
+                            <div class="flex items-center justify-between mb-2">
+                                <span class="bg-indigo-400 text-slate-950 font-black px-3 py-1 rounded-full text-sm">3 樓：最深的深海</span>
+                                <span id="l7-f3-robot" class="text-3xl hidden animate-bounce">🤖</span>
+                            </div>
+                            <div id="l7-f3-data" class="text-xl font-black text-yellow-300">🔒 先量完 1 樓和 2 樓，再來預測這裡！</div>
+
+                            <div id="l7-quiz" class="hidden mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3 animate-pop">
+                                <button id="l7-ans-right" class="game-btn bg-cyan-500 hover:bg-cyan-400 text-white font-black text-xl py-4 px-3 rounded-2xl border-2 border-cyan-300">
+                                    ❄️ 超冷 ＋ 💥 壓力超大
+                                </button>
+                                <button id="l7-ans-wrong" class="game-btn bg-orange-500 hover:bg-orange-400 text-white font-black text-xl py-4 px-3 rounded-2xl border-2 border-orange-300">
+                                    ☀️ 超熱 ＋ 🎈 壓力超小
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            function checkUnlockQuiz() {
+                if (f1 && f2) {
+                    document.getElementById('l7-f3-data').textContent = '❓ 你猜猜看～3 樓深海會是什麼樣子呢？';
+                    document.getElementById('l7-quiz').classList.remove('hidden');
+                    document.getElementById('l7-hint').textContent = '看看 1 樓和 2 樓的變化，猜猜看 3 樓深海會怎樣呢？';
+                    speakText('看看一樓和二樓的變化喔，猜猜看三樓深海會超冷壓力超大，還是超熱壓力超小呢？');
+                }
+            }
+
+            document.getElementById('l7-btn-f1').onclick = (e) => {
+                playSound('sonar'); f1 = true;
+                document.getElementById('l7-f1-data').textContent = '🤖 回報：☀️ 溫溫的 ／ 🎈 壓力小';
+                e.currentTarget.textContent = '✅ 測量完成'; e.currentTarget.disabled = true;
+                checkUnlockQuiz();
+            };
+
+            document.getElementById('l7-btn-f2').onclick = (e) => {
+                playSound('sonar'); f2 = true;
+                document.getElementById('l7-f2-data').textContent = '🤖 回報：🌤️ 涼涼的 ／ 📦 壓力變大';
+                e.currentTarget.textContent = '✅ 測量完成'; e.currentTarget.disabled = true;
+                checkUnlockQuiz();
+            };
+
+            document.getElementById('l7-ans-right').onclick = () => {
+                playSound('sonar');
+                document.getElementById('l7-f3-robot').classList.remove('hidden');
+                document.getElementById('l7-f3-data').textContent = '🤖 滑翔機確認：❄️ 超冷 ＋ 💥 壓力超大！';
+                document.getElementById('l7-quiz').classList.add('hidden');
+                setTimeout(() => {
+                    completeLevel(7, '預測大成功！原來海越深就越冷，而且壓力越大喔！');
+                }, 1000);
+            };
+
+            document.getElementById('l7-ans-wrong').onclick = () => {
+                playSound('gentle');
+                showToast('沒關係喔～從 1 樓到 2 樓變涼了、壓力變大了，再猜一次看看！');
+                speakText('沒關係喔，小小科學家本來就會一直猜猜看，往下潛變涼了，壓力也變大了，我們再試一次好嗎？');
+            };
+        }
+
+        /* =========================================================
+           第 8 關（1.8 生存空間）：《星空亮粉瓶 ＆ 打敗迷糊海盜》
+           ========================================================= */
+        function initLevel8(stage) {
+            let bottleShaken = false;
+            let pirateHP = 3;
+
+            stage.innerHTML = `
+                <div class="text-center space-y-5">
+                    <h3 class="text-2xl sm:text-3xl font-black text-sky-800">🏰 終極任務：星空亮粉瓶 ＆ 打敗迷糊海盜</h3>
+
+                    <div id="l8-step1" class="bg-sky-50 border-4 border-sky-300 rounded-3xl p-5 max-w-xl mx-auto space-y-4">
+                        <p class="text-xl font-black text-sky-900">✨ 第一步：搖一搖「星空亮粉瓶」，看看海洋有多大！</p>
+                        <div class="flex justify-center">
+                            <div id="l8-bottle" class="relative w-40 h-56 bg-gradient-to-b from-sky-300 via-blue-500 to-indigo-800 rounded-3xl border-8 border-white shadow-xl overflow-hidden flex items-end justify-center">
+                                <div id="l8-glitters" class="absolute inset-0 pointer-events-none"></div>
+                                <span id="l8-bottle-lbl" class="relative z-10 bg-black/45 text-white font-bold text-sm px-2.5 py-1 rounded-full mb-2">亮粉沉在底部</span>
+                            </div>
+                        </div>
+                        <button id="l8-shake-btn" class="game-btn bg-amber-400 hover:bg-amber-300 text-amber-950 font-black text-2xl px-8 py-3.5 rounded-2xl border-2 border-amber-500">
+                            ✨ 搖一搖亮粉瓶！
+                        </button>
+                    </div>
+
+                    <div id="l8-step2" class="hidden bg-rose-50 border-4 border-rose-400 rounded-3xl p-5 max-w-2xl mx-auto space-y-4 animate-pop">
+                        <div class="flex flex-col sm:flex-row items-center gap-4 bg-white p-4 rounded-2xl border-2 border-rose-200">
+                            <div id="l8-pirate" class="text-7xl transition-transform">🏴‍☠️</div>
+                            <div class="text-left flex-1">
+                                <div class="text-sm font-black text-rose-600">迷糊海盜出現了！還需要 <span id="l8-hp" class="text-2xl">3</span> 個證據說服他：</div>
+                                <p id="l8-pirate-say" class="text-xl font-black text-slate-800 mt-1">
+                                    「哼！我看地球儀都是藍色的，全世界的大海都長得一模一樣啦！」
+                                </p>
+                            </div>
+                        </div>
+
+                        <p class="text-lg font-black text-rose-800">👇 快點選 3 張「科學證據圖卡」，溫柔地說服迷糊海盜吧！</p>
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                            <button onclick="l8Attack(this, '深海黑漆漆又好冷，跟亮晶晶的海面不一樣喔！')" class="game-btn bg-sky-500 hover:bg-sky-400 text-white font-black text-xl py-4 px-3 rounded-2xl border-2 border-sky-700">
+                                🌑 深海黑漆漆
+                            </button>
+                            <button onclick="l8Attack(this, '海底不是平平的，藏著高山和大深谷喔！')" class="game-btn bg-indigo-500 hover:bg-indigo-400 text-white font-black text-xl py-4 px-3 rounded-2xl border-2 border-indigo-700">
+                                ⛰️ 海底有高山
+                            </button>
+                            <button onclick="l8Attack(this, '海水會因為溫度和鹹度，像彩虹蛋糕一樣分層喔！')" class="game-btn bg-pink-500 hover:bg-pink-400 text-white font-black text-xl py-4 px-3 rounded-2xl border-2 border-pink-700">
+                                🍰 海水會分層
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            const glittersBox = document.getElementById('l8-glitters');
+            for (let i = 0; i < 30; i++) {
+                const dot = document.createElement('div');
+                dot.className = 'absolute w-3 h-3 rounded-full bg-yellow-300 shadow transition-all duration-1000';
+                dot.style.left = (10 + Math.random() * 80) + '%';
+                dot.style.top = (82 + Math.random() * 12) + '%';
+                glittersBox.appendChild(dot);
+            }
+
+            document.getElementById('l8-shake-btn').onclick = (e) => {
+                if (bottleShaken) return;
+                bottleShaken = true;
+                playSound('splash');
+                document.getElementById('l8-bottle').classList.add('animate-shake');
+
+                Array.from(glittersBox.children).forEach(dot => {
+                    dot.style.top = (8 + Math.random() * 82) + '%';
+                    dot.style.left = (8 + Math.random() * 84) + '%';
+                    dot.style.setProperty('--tx', (Math.random() * 16 - 8) + 'px');
+                    dot.style.setProperty('--ty', (Math.random() * 16 - 8) + 'px');
+                    dot.classList.add('glitter-dot');
+                });
+
+                document.getElementById('l8-bottle-lbl').textContent = '99% 生存空間！到處都能住生物！';
+                e.currentTarget.textContent = '✅ 海洋是地球最大的家！';
+                e.currentTarget.disabled = true;
+                speakText('哇～好美喔！亮粉漂浮在整個瓶子裡！原來地球百分之九十九的生存空間都在海洋呢！');
+
+                setTimeout(() => {
+                    document.getElementById('l8-step2').classList.remove('hidden');
+                    document.getElementById('l8-step2').scrollIntoView({ behavior: 'smooth' });
+                    speakText('哎呀，迷糊海盜出現了！他以為全世界的大海都長得一模一樣，我們快點選三張科學證據圖卡，溫柔地告訴他吧！');
+                }, 1800);
+            };
+
+            window.l8Attack = (btn, evidenceText) => {
+                btn.disabled = true;
+                btn.classList.add('opacity-50');
+                playSound('pop');
+                pirateHP--;
+                document.getElementById('l8-hp').textContent = pirateHP;
+
+                const pirate = document.getElementById('l8-pirate');
+                pirate.classList.add('animate-shake');
+                setTimeout(() => pirate.classList.remove('animate-shake'), 500);
+
+                showToast('🫧 發射證據：' + evidenceText);
+                speakText(evidenceText);
+
+                if (pirateHP === 2) {
+                    document.getElementById('l8-pirate-say').textContent = '「咦？原來大海有這麼多不一樣的地方？我不信！」';
+                } else if (pirateHP === 1) {
+                    document.getElementById('l8-pirate-say').textContent = '「哇～你的證據好有道理，我快被說服了！」';
+                } else if (pirateHP === 0) {
+                    pirate.textContent = '🏳️';
+                    document.getElementById('l8-pirate-say').textContent = '「我投降啦！謝謝小小海洋博士，我現在知道大海到處都好特別了！」';
+                    state.completed.add(8);
+                    renderHeaderStickers();
+                    playSound('win');
+                    launchConfetti();
+                    setTimeout(() => {
+                        document.getElementById('modal-certificate').classList.remove('hidden');
+                        speakText('恭喜你打敗了迷糊海盜，獲得小小海洋博士獎狀！你真的好棒喔！');
+                    }, 1600);
+                }
+            };
+        }
+
+        /* =========================================================
+           4. 啟動初始化
+           ========================================================= */
+        window.onload = function () {
+            loadBestTaiwanVoice();
+            renderHeaderStickers();
+            renderRPGMap();
+        };
+    </script>
+</body>
+</html>
