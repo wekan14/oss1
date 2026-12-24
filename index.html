@@ -189,6 +189,45 @@
             opacity: 1;
             transform: translateX(0);
         }
+
+        /* 前往下一座島：活潑航海轉場動畫 */
+        @keyframes sailAcross {
+            0%   { left: 6%;  transform: translateY(0px) rotate(-4deg); }
+            25%  { left: 28%; transform: translateY(-10px) rotate(4deg); }
+            50%  { left: 50%; transform: translateY(2px) rotate(-3deg); }
+            75%  { left: 72%; transform: translateY(-9px) rotate(4deg); }
+            100% { left: 84%; transform: translateY(0px) rotate(0deg); }
+        }
+        .animate-sail-across {
+            animation: sailAcross 2.5s ease-in-out forwards;
+        }
+
+        @keyframes waveScroll {
+            0% { transform: translateX(0); }
+            100% { transform: translateX(-50%); }
+        }
+        .animate-wave-scroll {
+            animation: waveScroll 2.2s linear infinite;
+        }
+
+        @keyframes dolphinArc {
+            0%, 100% { transform: translate(0, 26px) rotate(-30deg); opacity: 0; }
+            25% { opacity: 1; }
+            50% { transform: translate(24px, -28px) rotate(10deg); opacity: 1; }
+            75% { opacity: 1; }
+            90% { transform: translate(48px, 26px) rotate(40deg); opacity: 0; }
+        }
+        .animate-dolphin {
+            animation: dolphinArc 2.1s ease-in-out infinite;
+        }
+
+        @keyframes voyageBarFill {
+            0% { width: 5%; }
+            100% { width: 100%; }
+        }
+        .animate-voyage-bar {
+            animation: voyageBarFill 2.5s ease-in-out forwards;
+        }
     </style>
 </head>
 <body class="text-slate-800 pb-6">
@@ -443,7 +482,7 @@
 
             <!-- 第一階段：互動繪本課文教學頁 (Lesson View) -->
             <div id="level-lesson-view" class="rpg-parchment rounded-3xl p-4 sm:p-6 space-y-4 animate-pop">
-                <!-- 頂部工具列：分頁切換（第1、3單元顯示）＋ 引導光條開關 -->
+                <!-- 頂部工具列：分頁切換（第1、3單元顯示）＋ 自動伴讀與引導光條開關 -->
                 <div class="flex flex-wrap items-center justify-between gap-2 bg-amber-100/80 rounded-2xl p-2.5 border-2 border-amber-300">
                     <div id="lesson-page-nav" class="hidden flex flex-wrap items-center gap-2">
                         <button id="btn-prev-page" onclick="changeLessonPage(-1)" class="game-btn bg-white hover:bg-amber-50 text-amber-900 border-2 border-amber-400 font-black text-sm sm:text-base px-3 py-1.5 rounded-xl">
@@ -457,49 +496,58 @@
                     <div id="lesson-single-tag" class="bg-amber-500 text-white font-black text-sm sm:text-base px-3.5 py-1 rounded-full">
                         📖 海洋繪本課文
                     </div>
-                    <button id="btn-lightbar-toggle" onclick="toggleLightBar()" class="game-btn bg-yellow-300 hover:bg-yellow-200 text-amber-950 border-2 border-amber-600 font-black text-sm sm:text-base px-3.5 py-1.5 rounded-xl flex items-center gap-1.5">
-                        <span>🔦</span> <span id="lightbar-label">引導光條：開</span>
-                    </button>
-                </div>
-
-                <!-- 上方：課本專屬彩色 SVG 插圖 ＋ 關鍵詞視覺圖卡 -->
-                <div class="flex flex-col lg:flex-row items-center gap-5 bg-white/90 rounded-3xl p-4 sm:p-5 border-3 border-amber-300 shadow-inner">
-                    <div id="lesson-svg-box" class="w-full lg:w-7/12 min-h-[190px] sm:min-h-[220px] rounded-2xl bg-gradient-to-b from-sky-100 to-blue-100 border-3 border-sky-300 flex items-center justify-center overflow-hidden shadow p-2">
-                    </div>
-                    <div class="w-full lg:w-5/12 space-y-3 text-center lg:text-left">
-                        <div id="lesson-chapter-badge" class="inline-block bg-sky-600 text-white font-black text-sm sm:text-base px-4 py-1 rounded-full shadow-sm">
-                            📖 海洋小故事
-                        </div>
-                        <div id="lesson-keywords" class="flex flex-wrap justify-center lg:justify-start gap-2">
-                        </div>
-                        <div id="lesson-mascot-tip" class="hidden bg-amber-50 border-2 border-amber-400 rounded-2xl p-3 text-left flex items-center gap-3 shadow-sm">
-                        </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button id="btn-autoread-toggle" onclick="toggleAutoRead()" class="game-btn bg-amber-400 hover:bg-amber-300 text-amber-950 border-2 border-amber-600 font-black text-sm sm:text-base px-3.5 py-1.5 rounded-xl flex items-center gap-1.5">
+                            <span id="autoread-icon">🔊</span> <span id="autoread-label">自動伴讀：開</span>
+                        </button>
+                        <button id="btn-lightbar-toggle" onclick="toggleLightBar()" class="game-btn bg-yellow-300 hover:bg-yellow-200 text-amber-950 border-2 border-amber-600 font-black text-sm sm:text-base px-3.5 py-1.5 rounded-xl flex items-center gap-1.5">
+                            <span>🔦</span> <span id="lightbar-label">引導光條：開</span>
+                        </button>
                     </div>
                 </div>
 
-                <!-- 中間：引導光條逐句課文閱讀區 -->
-                <div class="bg-white/95 rounded-3xl p-4 sm:p-5 border-3 border-amber-300 space-y-3">
-                    <div class="flex flex-wrap items-center justify-between gap-2">
-                        <span class="text-sm sm:text-base font-black text-amber-800">✨ 點擊任一句，或用按鈕移動光條閱讀：</span>
-                        <div class="flex items-center gap-2">
-                            <span id="lesson-reading-badge" class="hidden text-xs sm:text-sm font-black bg-amber-200 text-amber-900 px-3 py-1 rounded-full animate-pulse">🔊 伴讀中...</span>
-                            <button onclick="stepLessonLine(-1)" class="game-btn bg-sky-100 hover:bg-sky-200 text-sky-900 border-2 border-sky-400 font-black text-sm sm:text-base px-3 py-1.5 rounded-xl">
-                                ⬆️ 上一句
-                            </button>
-                            <button onclick="stepLessonLine(1)" class="game-btn bg-sky-100 hover:bg-sky-200 text-sky-900 border-2 border-sky-400 font-black text-sm sm:text-base px-3 py-1.5 rounded-xl">
-                                ⬇️ 下一句
-                            </button>
+                <!-- 響應式雙欄版面：大螢幕「左文右圖」，手機直向「上文下圖」 -->
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+                    <!-- 左半部（手機上半部）：引導光條逐句課文閱讀區 -->
+                    <div class="lg:col-span-6 bg-white/95 rounded-3xl p-4 sm:p-5 border-3 border-amber-300 shadow-inner flex flex-col justify-between space-y-3">
+                        <div class="space-y-3">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <div id="lesson-chapter-badge" class="inline-block bg-sky-600 text-white font-black text-sm sm:text-base px-4 py-1 rounded-full shadow-sm">
+                                        📖 海洋小故事
+                                    </div>
+                                    <span id="lesson-reading-badge" class="hidden text-xs sm:text-sm font-black bg-amber-200 text-amber-900 px-3 py-1 rounded-full animate-pulse">🔊 伴讀中...</span>
+                                </div>
+                                <div class="flex items-center gap-1.5">
+                                    <button onclick="stepLessonLine(-1)" class="game-btn bg-sky-100 hover:bg-sky-200 text-sky-900 border-2 border-sky-400 font-black text-sm px-3 py-1.5 rounded-xl">
+                                        ⬆️ 上一句
+                                    </button>
+                                    <button onclick="stepLessonLine(1)" class="game-btn bg-sky-100 hover:bg-sky-200 text-sky-900 border-2 border-sky-400 font-black text-sm px-3 py-1.5 rounded-xl">
+                                        ⬇️ 下一句
+                                    </button>
+                                </div>
+                            </div>
+                            <p class="text-xs sm:text-sm font-black text-amber-800">✨ 點擊任一句，或用按鈕移動光條閱讀：</p>
+                            <div id="lesson-poem-lines" class="reading-guide-on space-y-2.5"></div>
                         </div>
                     </div>
-                    <div id="lesson-poem-lines" class="reading-guide-on space-y-2.5"></div>
+
+                    <!-- 右半部（手機下半部）：課本專屬彩色 SVG 插圖 ＋ 關鍵詞視覺圖卡 -->
+                    <div class="lg:col-span-6 bg-white/90 rounded-3xl p-4 sm:p-5 border-3 border-amber-300 shadow-inner flex flex-col justify-between space-y-3">
+                        <div id="lesson-svg-box" class="w-full min-h-[200px] sm:min-h-[230px] rounded-2xl bg-gradient-to-b from-sky-100 to-blue-100 border-3 border-sky-300 flex items-center justify-center overflow-hidden shadow p-2">
+                        </div>
+                        <div class="space-y-3">
+                            <div id="lesson-keywords" class="flex flex-wrap justify-center lg:justify-start gap-2">
+                            </div>
+                            <div id="lesson-mascot-tip" class="hidden bg-amber-50 border-2 border-amber-400 rounded-2xl p-3 text-left flex items-center gap-3 shadow-sm">
+                            </div>
+                        </div>
+                    </div>
                 </div>
 
-                <!-- 底部：自動伴讀 ＋ 隨時可點「出發玩遊戲！」 -->
-                <div class="flex flex-col sm:flex-row items-center justify-center gap-4 pt-1">
-                    <button id="btn-replay-lesson" onclick="startAutoReadLesson()" class="game-btn w-full sm:w-auto bg-amber-400 hover:bg-amber-300 text-amber-950 border-4 border-amber-600 font-black text-xl sm:text-2xl px-8 py-4 rounded-3xl flex items-center justify-center gap-2">
-                        <span>🔊</span> 自動伴讀
-                    </button>
-                    <button id="btn-go-game" onclick="startCurrentLevelGame()" class="game-btn w-full sm:w-auto bg-emerald-500 hover:bg-emerald-400 text-white border-4 border-emerald-700 font-black text-2xl sm:text-3xl px-10 py-4 rounded-3xl shadow-xl flex items-center justify-center gap-2">
+                <!-- 底部：隨時可點「出發玩遊戲！」 -->
+                <div class="flex items-center justify-center pt-1">
+                    <button id="btn-go-game" onclick="startCurrentLevelGame()" class="game-btn w-full sm:w-auto bg-emerald-500 hover:bg-emerald-400 text-white border-4 border-emerald-700 font-black text-2xl sm:text-3xl px-12 py-4 rounded-3xl shadow-xl flex items-center justify-center gap-2">
                         <span>🎮</span> 出發玩遊戲！
                     </button>
                 </div>
@@ -567,6 +615,82 @@
 
     <!-- ==================== 溫和鼓勵吐司 (Toast) ==================== -->
     <div id="toast-box" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 hidden bg-amber-900 text-amber-50 font-black text-lg sm:text-xl px-6 py-3.5 rounded-full shadow-2xl border-3 border-amber-400 text-center max-w-[90vw]">
+    </div>
+
+    <!-- ==================== 前往下一座島：活潑航海轉場畫面 ==================== -->
+    <div id="voyage-transition" class="fixed inset-0 z-50 hidden bg-gradient-to-b from-sky-300 via-sky-200 to-blue-600 flex flex-col items-center justify-center p-4 overflow-hidden">
+        <!-- 閃耀太陽與飄動雲朵 -->
+        <div class="absolute top-6 right-8 text-6xl sm:text-7xl animate-spin-slow select-none">☀️</div>
+        <div class="absolute top-10 left-8 text-5xl sm:text-6xl animate-wave opacity-90 select-none">☁️</div>
+        <div class="absolute top-20 left-1/3 text-4xl sm:text-5xl animate-wave opacity-80 select-none">☁️</div>
+
+        <!-- 轉場主卡片 -->
+        <div class="relative z-10 w-full max-w-2xl bg-white/90 backdrop-blur-sm border-4 border-amber-400 rounded-3xl p-5 sm:p-7 shadow-2xl text-center space-y-5 animate-pop">
+            <div class="inline-block bg-amber-400 text-amber-950 font-black text-lg sm:text-2xl px-6 py-1.5 rounded-full border-3 border-amber-600 shadow">
+                ⛵ 嘟嘟～出發航向下一座島！
+            </div>
+
+            <!-- 起點島 ➔ 終點島 -->
+            <div class="flex items-center justify-center gap-3 sm:gap-5">
+                <div class="bg-sky-50 border-3 border-sky-300 rounded-2xl px-3 sm:px-4 py-2 flex items-center gap-2 opacity-80">
+                    <span id="voyage-from-icon" class="text-3xl sm:text-4xl">💧</span>
+                    <span id="voyage-from-name" class="font-black text-sm sm:text-lg text-sky-900">大藍球登陸港</span>
+                </div>
+                <div class="text-2xl sm:text-3xl font-black text-amber-500 animate-pulse">➔</div>
+                <div class="bg-amber-100 border-3 border-amber-500 rounded-2xl px-3 sm:px-4 py-2 flex items-center gap-2 shadow-md scale-105">
+                    <span id="voyage-to-icon" class="text-3xl sm:text-4xl animate-bounce">🌊</span>
+                    <span id="voyage-to-name" class="font-black text-base sm:text-xl text-amber-950">吹吹風魔法灣</span>
+                </div>
+            </div>
+
+            <!-- 動態航海舞台 -->
+            <div class="relative h-44 sm:h-48 rounded-3xl bg-gradient-to-b from-sky-200 via-sky-100 to-sky-300 border-4 border-sky-500 overflow-hidden shadow-inner">
+                <!-- 目的地小島剪影 -->
+                <div class="absolute right-3 bottom-12 text-5xl sm:text-6xl select-none">🏝️</div>
+                <!-- 跳躍的小海豚 -->
+                <div class="absolute left-1/2 bottom-10 text-3xl sm:text-4xl animate-dolphin select-none">🐬</div>
+
+                <!-- 波波開船滑行主角 -->
+                <div id="voyage-ship" class="absolute bottom-11 flex items-end gap-0.5 select-none" style="left: 6%;">
+                    <span class="text-2xl sm:text-3xl -mr-1">💦</span>
+                    <div class="relative flex flex-col items-center">
+                        <!-- 迷你戴帽波波 -->
+                        <svg viewBox="0 0 64 64" class="w-12 h-12 sm:w-14 sm:h-14 -mb-3 z-10">
+                            <ellipse cx="32" cy="39" rx="22" ry="15" fill="#0ea5e9" stroke="#fff" stroke-width="3"/>
+                            <ellipse cx="32" cy="45" rx="14" ry="7" fill="#e0f2fe"/>
+                            <circle cx="38" cy="36" r="3" fill="#0f172a"/>
+                            <circle cx="39" cy="35" r="1" fill="#ffffff"/>
+                            <path d="M36 43 Q42 46 46 41" stroke="#0f172a" stroke-width="2" fill="none" stroke-linecap="round"/>
+                            <ellipse cx="32" cy="23" rx="18" ry="5" fill="#d97706"/>
+                            <path d="M20 23 Q32 9 44 23 Z" fill="#f59e0b"/>
+                            <rect x="21" y="19" width="22" height="3.5" rx="1.5" fill="#dc2626"/>
+                        </svg>
+                        <span class="text-5xl sm:text-6xl leading-none">⛵</span>
+                    </div>
+                </div>
+
+                <!-- 雙層滾動海浪 -->
+                <div class="absolute bottom-0 left-0 w-[200%] h-14 animate-wave-scroll pointer-events-none">
+                    <svg viewBox="0 0 800 60" class="w-full h-full" preserveAspectRatio="none">
+                        <path d="M0 24 Q50 4 100 24 T200 24 T300 24 T400 24 T500 24 T600 24 T700 24 T800 24 L800 60 L0 60 Z" fill="#0284c7" opacity="0.85"/>
+                        <path d="M0 36 Q50 18 100 36 T200 36 T300 36 T400 36 T500 36 T600 36 T700 36 T800 36 L800 60 L0 60 Z" fill="#0369a1"/>
+                    </svg>
+                </div>
+            </div>
+
+            <!-- 航行進度條與快速抵達按鈕 -->
+            <div class="space-y-2">
+                <div class="w-full h-4 bg-sky-100 rounded-full overflow-hidden border-2 border-sky-300">
+                    <div id="voyage-bar" class="h-full bg-gradient-to-r from-amber-400 via-orange-400 to-emerald-400 rounded-full" style="width: 5%;"></div>
+                </div>
+                <div class="flex items-center justify-between text-sm sm:text-base font-black text-sky-900 px-1">
+                    <span id="voyage-caption">🌊 海風吹呀吹，馬上就到囉！</span>
+                    <button onclick="finishVoyageTransition()" class="text-amber-700 hover:text-amber-900 underline cursor-pointer">
+                        馬上抵達 ➡️
+                    </button>
+                </div>
+            </div>
+        </div>
     </div>
 
     <!-- ==================== JavaScript 核心邏輯 ==================== -->
@@ -1154,6 +1278,22 @@
                     gain.connect(ctx.destination);
                     osc.start(now);
                     osc.stop(now + 0.21);
+                } else if (type === 'voyage') {
+                    // 可愛小船汽笛「嘟～嘟～」＋出發亮音
+                    [330, 330, 440, 523.25].forEach((freq, i) => {
+                        const osc = ctx.createOscillator();
+                        const gain = ctx.createGain();
+                        osc.type = i < 2 ? 'triangle' : 'sine';
+                        const start = now + (i === 0 ? 0 : i === 1 ? 0.18 : i === 2 ? 0.42 : 0.56);
+                        const dur = i < 2 ? 0.14 : 0.24;
+                        osc.frequency.setValueAtTime(freq, start);
+                        gain.gain.setValueAtTime(0.15, start);
+                        gain.gain.exponentialRampToValueAtTime(0.001, start + dur);
+                        osc.connect(gain);
+                        gain.connect(ctx.destination);
+                        osc.start(start);
+                        osc.stop(start + dur + 0.02);
+                    });
                 }
             } catch (e) {}
         }
@@ -1180,7 +1320,8 @@
         let lessonState = {
             pageIdx: 0,
             lineIdx: 0,
-            lightBarOn: true
+            lightBarOn: true,
+            autoReadOn: true
         };
 
         function getLessonPages(lvl) {
@@ -1415,14 +1556,48 @@
             document.getElementById('game-stage').classList.add('hidden');
             document.getElementById('level-lesson-view').classList.remove('hidden');
 
+            updateAutoReadUI();
             renderLessonPage(lvl);
 
-            // 自動開始伴讀
-            registerTimer(setTimeout(() => {
-                if (state.currentLevelId === lvl.id && !document.getElementById('level-lesson-view').classList.contains('hidden')) {
-                    startAutoReadLesson(true);
+            // 若自動伴讀為開啟狀態，進入課文頁後自動開始伴讀
+            if (lessonState.autoReadOn) {
+                registerTimer(setTimeout(() => {
+                    if (lessonState.autoReadOn && state.currentLevelId === lvl.id && !document.getElementById('level-lesson-view').classList.contains('hidden')) {
+                        startAutoReadLesson(true);
+                    }
+                }, 350));
+            }
+        }
+
+        function updateAutoReadUI() {
+            const btn = document.getElementById('btn-autoread-toggle');
+            const icon = document.getElementById('autoread-icon');
+            const label = document.getElementById('autoread-label');
+            if (!btn || !icon || !label) return;
+            if (lessonState.autoReadOn) {
+                icon.textContent = '🔊';
+                label.textContent = '自動伴讀：開';
+                btn.className = 'game-btn bg-amber-400 hover:bg-amber-300 text-amber-950 border-2 border-amber-600 font-black text-sm sm:text-base px-3.5 py-1.5 rounded-xl flex items-center gap-1.5';
+            } else {
+                icon.textContent = '🔇';
+                label.textContent = '自動伴讀：關';
+                btn.className = 'game-btn bg-slate-200 hover:bg-slate-100 text-slate-700 border-2 border-slate-400 font-black text-sm sm:text-base px-3.5 py-1.5 rounded-xl flex items-center gap-1.5';
+            }
+        }
+
+        function toggleAutoRead() {
+            playSound('pop');
+            lessonState.autoReadOn = !lessonState.autoReadOn;
+            updateAutoReadUI();
+            if (lessonState.autoReadOn) {
+                if (!state.soundOn) {
+                    showToast('💡 右上角目前為靜音，打開音效就能聽自動伴讀囉！');
+                    return;
                 }
-            }, 350));
+                startAutoReadLesson(false);
+            } else {
+                stopSpeech();
+            }
         }
 
         function renderLessonPage(lvl) {
@@ -1514,7 +1689,18 @@
             stopSpeech();
             playSound('pop');
             highlightLineUI(idx);
-            if (shouldSpeak) speakText(page.lines[idx]);
+            if (shouldSpeak) {
+                if (lessonState.autoReadOn) {
+                    // 保持自動伴讀開啟，從點選的這一句繼續往下唸
+                    registerTimer(setTimeout(() => {
+                        if (lessonState.autoReadOn && state.currentLevelId === lvl.id) {
+                            startAutoReadLesson(false);
+                        }
+                    }, 120));
+                } else {
+                    speakText(page.lines[idx]);
+                }
+            }
         }
 
         function stepLessonLine(delta) {
@@ -1535,7 +1721,15 @@
                 stopSpeech();
                 playSound('pop');
                 renderLessonPage(lvl);
-                speakText(prevPage.lines[lessonState.lineIdx]);
+                if (lessonState.autoReadOn) {
+                    registerTimer(setTimeout(() => {
+                        if (lessonState.autoReadOn && state.currentLevelId === lvl.id) {
+                            startAutoReadLesson(false);
+                        }
+                    }, 120));
+                } else {
+                    speakText(prevPage.lines[lessonState.lineIdx]);
+                }
             }
         }
 
@@ -1557,7 +1751,14 @@
             lessonState.pageIdx = idx;
             lessonState.lineIdx = 0;
             renderLessonPage(lvl);
-            if (speakFirstLine) {
+            if (lessonState.autoReadOn) {
+                // 切換頁面時保持自動伴讀，立即從新頁面的第一句開始伴讀
+                registerTimer(setTimeout(() => {
+                    if (lessonState.autoReadOn && state.currentLevelId === lvl.id && !document.getElementById('level-lesson-view').classList.contains('hidden')) {
+                        startAutoReadLesson(true);
+                    }
+                }, 150));
+            } else if (speakFirstLine) {
                 const page = getLessonPages(lvl)[idx];
                 if (page && page.lines[0]) speakText(page.lines[0]);
             }
@@ -1690,13 +1891,61 @@
             if (cur === 8) {
                 openCertificate();
             } else {
+                const curLvl = LEVELS.find(l => l.id === cur);
                 const nextLvl = LEVELS.find(l => l.id === cur + 1);
                 if (nextLvl) {
                     state.boboPos = { x: nextLvl.x, y: nextLvl.y };
-                    openLevel(nextLvl.id);
+                    playVoyageTransition(curLvl, nextLvl);
                 } else {
                     goHome();
                 }
+            }
+        }
+
+        let voyageTimer = null;
+        let pendingNextLevelId = null;
+
+        function playVoyageTransition(fromLvl, toLvl) {
+            stopSpeech();
+            cleanupActiveGame();
+            clearTimeout(voyageTimer);
+            pendingNextLevelId = toLvl.id;
+
+            const overlay = document.getElementById('voyage-transition');
+            const ship = document.getElementById('voyage-ship');
+            const bar = document.getElementById('voyage-bar');
+
+            document.getElementById('voyage-from-icon').textContent = fromLvl ? fromLvl.sticker : '🏝️';
+            document.getElementById('voyage-from-name').textContent = fromLvl ? fromLvl.shortTitle : '出發港';
+            document.getElementById('voyage-to-icon').textContent = toLvl.sticker;
+            document.getElementById('voyage-to-name').textContent = toLvl.shortTitle;
+            document.getElementById('voyage-caption').textContent = `🌊 正航向「${toLvl.shortTitle}」，馬上就到囉！`;
+
+            overlay.classList.remove('hidden');
+
+            // 重新觸發小船航行與進度條動畫
+            ship.classList.remove('animate-sail-across');
+            bar.classList.remove('animate-voyage-bar');
+            void ship.offsetWidth;
+            ship.classList.add('animate-sail-across');
+            bar.classList.add('animate-voyage-bar');
+
+            playSound('voyage');
+            speakText(`嘟嘟！開船囉！我們正航向下一座島，${toLvl.shortTitle}！`);
+
+            voyageTimer = setTimeout(() => {
+                finishVoyageTransition();
+            }, 2600);
+        }
+
+        function finishVoyageTransition() {
+            clearTimeout(voyageTimer);
+            const overlay = document.getElementById('voyage-transition');
+            if (overlay) overlay.classList.add('hidden');
+            if (pendingNextLevelId !== null) {
+                const targetId = pendingNextLevelId;
+                pendingNextLevelId = null;
+                openLevel(targetId);
             }
         }
 
